@@ -8,30 +8,18 @@ No account, no ads, no tracking. Tasks stay on your own device.
 
 - Lays your day out on a timeline, with an inbox for things that have no date yet
 - Reallocates time: push later tasks, take time from the next one, spread it out, or finish later. You see before and after, and can undo it
-- Running late? Start over from now, squeeze it all in, or move everything, and skip what no longer makes sense
-- Travel time for anything you have to get to: attached to the task, never shortened, with a time to leave. Read from Apple Calendar files
-- Lets long tasks wrap around fixed meetings: they pause, then pick up again afterwards
-- Tracks deadlines: adjustments work around them, and warn you before one would be missed
+- Shifts or refits the rest of the day in one step
 - Understands typed entries such as "Gym tomorrow 6pm for 45 min"
-- Send a task to someone by text or any messaging app, with no accounts and no contact list. They can tell you when it's scheduled
-- Repeating tasks, subtasks, locations, notes, colors, icons, energy levels and time zones
-- Replan for unfinished tasks, a focus timer, an hour-by-hour week view, and a month view that shows busy days and deadlines
-- Step-by-step help for getting your calendar out of Google, Apple, Outlook and others, and reads Google’s zip file directly
-- The focus timer lets each step run over or finish early, and adjusts the task and the rest of the day to match
-- Imports calendar (.ics) files and lets you decide what stays fixed and what can move, such as keeping classes in place. Also exports calendar files and saves backups
+- Repeating tasks, subtasks, notes, colors, icons, energy levels and time zones
+- Replan for unfinished tasks, a focus timer, and week and month views
+- Imports and exports calendar (.ics) files, and saves backups
 - Works offline after the first visit
 
-New here? The app offers a one-minute practice the first time you open it. To find it again, or read the full instructions, tap the question mark.
+Instructions are inside the app: tap the question mark.
 
-## Use it on your phone or computer
+## Use it on an iPhone
 
-Stretch Day runs in a web browser, so it works on iPhone, Android, tablets and computers. Open the app's address, then add it to your home screen to use it like any other app. In the app, go to Settings and tap "Put it on my phone or computer" for steps that match your device. In short:
-
-- **iPhone or iPad:** in Safari, tap Share, then Add to Home Screen. Do this before adding tasks, because the Home Screen app may keep its own separate storage.
-- **Android:** in Chrome, tap the three-dot menu, then Add to Home screen or Install app.
-- **Computer:** just open the address and bookmark it. In Chrome or Edge, you can also install it from the address bar or menu.
-
-Each device keeps its own tasks. To move them, save a backup in Settings and import it on the other device.
+Open the app's address in Safari, tap Share, then Add to Home Screen. Do this before adding tasks, because the Home Screen app may keep its own separate storage.
 
 ## Good to know
 
