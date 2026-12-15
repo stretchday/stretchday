@@ -18,7 +18,8 @@ No account, no ads, no tracking. Tasks stay on your own device.
 - Understands typed entries such as "Gym tomorrow 6pm for 45 min"
 - Send a task to someone by text or any messaging app, with no accounts and no contact list. They can tell you when it's scheduled
 - Repeating tasks, subtasks, locations, notes, colors, icons, energy levels and time zones
-- Replan for unfinished tasks, a focus timer, an hour-by-hour week view, and a month view that shows busy days and deadlines
+- One Replan button for your whole day, which also sorts out unfinished tasks from earlier days
+- A focus timer, an hour-by-hour week view, and a month view that shows busy days and deadlines
 - Step-by-step help for getting your calendar out of Google, Apple, Outlook and others, and reads Google’s zip file directly
 - The focus timer lets each step run over or finish early, and adjusts the task and the rest of the day to match
 - Imports calendar (.ics) files and lets you decide what stays fixed and what can move, such as keeping classes in place. Also exports calendar files and saves backups
