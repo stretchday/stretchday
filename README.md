@@ -12,12 +12,13 @@ No account, no ads, no tracking. Tasks stay on your own device.
 - Lets long tasks wrap around fixed meetings: they pause, then pick up again afterwards
 - Tracks deadlines: adjustments work around them, and warn you before one would be missed
 - Understands typed entries such as "Gym tomorrow 6pm for 45 min"
+- Send a task to someone by text or any messaging app, with no accounts and no contact list. They can tell you when it's scheduled
 - Repeating tasks, subtasks, locations, notes, colors, icons, energy levels and time zones
 - Replan for unfinished tasks, a focus timer, an hour-by-hour week view, and a month view that shows busy days and deadlines
 - Imports calendar (.ics) files and lets you decide what stays fixed and what can move, such as keeping classes in place. Also exports calendar files and saves backups
 - Works offline after the first visit
 
-Instructions are inside the app: tap the question mark.
+New here? On an empty day, tap "Take a one-minute practice" to see how it works. Full instructions are inside the app: tap the question mark.
 
 ## Use it on your phone or computer
 
