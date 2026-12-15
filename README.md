@@ -13,7 +13,7 @@ No account, no ads, no tracking. Tasks stay on your own device.
 - Tracks deadlines: adjustments work around them, and warn you before one would be missed
 - Understands typed entries such as "Gym tomorrow 6pm for 45 min"
 - Repeating tasks, subtasks, locations, notes, colors, icons, energy levels and time zones
-- Replan for unfinished tasks, a focus timer, and week and month views
+- Replan for unfinished tasks, a focus timer, an hour-by-hour week view, and a month view that shows busy days and deadlines
 - Imports calendar (.ics) files and lets you decide what stays fixed and what can move, such as keeping classes in place. Also exports calendar files and saves backups
 - Works offline after the first visit
 
