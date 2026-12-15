@@ -29,7 +29,7 @@ New here? The app offers a one-minute practice the first time you open it. To fi
 
 ## Use it on your phone or computer
 
-Stretch Day runs in a web browser, so it works on iPhone, Android, tablets and computers. Open the app's address, then add it to your home screen to use it like any other app. In the app, go to Settings and tap "Put it on my phone or computer" for steps that match your device. In short:
+Stretch Day runs in a web browser, so it works on iPhone, Android, tablets and computers. **Pick one main device:** tasks stay where you add them and don't sync between devices. To switch, use Settings, then "Hand off to another device", and paste the message on the other one. Open the app's address, then add it to your home screen to use it like any other app. In the app, go to Settings and tap "Put it on my phone or computer" for steps that match your device. In short:
 
 - **iPhone or iPad:** in Safari, tap Share, then Add to Home Screen. Do this before adding tasks, because the Home Screen app may keep its own separate storage.
 - **Android:** in Chrome, tap the three-dot menu, then Add to Home screen or Install app.
