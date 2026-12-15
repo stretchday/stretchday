@@ -1,0 +1,41 @@
+# Stretch Day
+
+A free and open source day planner that makes it easy to reallocate time when a task runs over, needs longer or ends early.
+
+No account, no ads, no tracking. Tasks stay on your own device.
+
+## What it does
+
+- Lays your day out on a timeline, with an inbox for things that have no date yet
+- Reallocates time: push later tasks, take time from the next one, spread it out, or finish later. You see before and after, and can undo it
+- Shifts or refits the rest of the day in one step
+- Understands typed entries such as "Gym tomorrow 6pm for 45 min"
+- Repeating tasks, subtasks, notes, colors, icons, energy levels and time zones
+- Replan for unfinished tasks, a focus timer, and week and month views
+- Imports and exports calendar (.ics) files, and saves backups
+- Works offline after the first visit
+
+Instructions are inside the app: tap the question mark.
+
+## Use it on an iPhone
+
+Open the app's address in Safari, tap Share, then Add to Home Screen. Do this before adding tasks, because the Home Screen app may keep its own separate storage.
+
+## Good to know
+
+- Reminders only go off while the app is open. Don't rely on them as an alarm.
+- Clearing your browser data erases your tasks. Save a backup in Settings now and then.
+
+## Host your own copy
+
+Put these files on any web host. There is nothing to install or build: `index.html` holds the whole app, in readable code. On GitHub, go to Settings, then Pages, and publish the `main` branch from `/ (root)`.
+
+Edit `config.js` to add a tip link or to point to your source code.
+
+## License
+
+Copyright (C) 2026 Stretch Day contributors.
+
+Free software under the [GNU Affero General Public License v3.0](LICENSE). You can use, study, share and change it. If you share or host a changed version, you must offer its source code under the same license. It comes with no warranty.
+
+Icons and typeface are by others. See [THIRD-PARTY-LICENSES.txt](THIRD-PARTY-LICENSES.txt).
