@@ -9,6 +9,7 @@ No account, no ads, no tracking. Tasks stay on your own device.
 - Lays your day out on a timeline, with an inbox for things that have no date yet
 - Reallocates time: push later tasks, take time from the next one, spread it out, or finish later. You see before and after, and can undo it
 - Shifts or refits the rest of the day in one step
+- Lets long tasks wrap around fixed meetings: they pause, then pick up again afterwards
 - Tracks deadlines: adjustments work around them, and warn you before one would be missed
 - Understands typed entries such as "Gym tomorrow 6pm for 45 min"
 - Repeating tasks, subtasks, notes, colors, icons, energy levels and time zones

@@ -110,6 +110,8 @@ input::file-selector-button{font:inherit;border:0;border-radius:8px;background:v
 .dl{display:grid;grid-template-columns:1.2fr 1fr auto;gap:8px}.dl.one{grid-template-columns:1fr auto}.hint svg.i{width:14px;height:14px;display:inline-block;vertical-align:-2px}
 .wn.late{background:var(--red);color:var(--bg)}.ad small{display:block;font-size:13px;color:var(--mute)}.ad>button:first-child:last-child{padding:6px 12px}.sf .rd{flex:1}.sf .bt.rd{background:var(--red);color:var(--bg)}
 .ls .nm{padding:5px 0}
+.hm{display:flex;align-items:center;gap:7px;margin-top:8px;font-size:15px}.hm input{width:66px;padding:9px 8px;text-align:center}.hm label{margin-right:6px}
+.pill.cut{border-radius:22px 22px 6px 6px}.cont .pill{border-radius:6px 6px 22px 22px}.row .pt{color:var(--ink)}
 </style></head><body>
 <div id="app"><header><div class="top"><h1 id="ttl">Stretch Day</h1><div id="tools" style="display:flex;align-items:center"></div></div><div class="wk" id="wk"></div></header>
 <button id="mini" data-a="mini" hidden></button><button id="cal" class="calb" data-a="calup" hidden></button>
@@ -136,71 +138,82 @@ function occurs(t,d){const r=t.repeat;if(!r)return t.date===d;
   if(b.getDate()!==Math.min(a.getDate(),last))return false;
   const m=(b.getFullYear()-a.getFullYear())*12+b.getMonth()-a.getMonth();
   return r.freq==='yearly'?m%(12*n)===0:m%n===0}
+/* A midnight deadline is the end of its day: one minute after 11:59 pm, never the start. */
+const endT=m=>m===0?1440:m;
 /* Latest minute a task may end on day d. 1e9 means no deadline that day. */
-const limitOn=(t,d)=>t.repeat?t.dueT??1e9:t.due&&t.due===d?t.dueT??1440:1e9;
+const limitOn=(t,d)=>t.repeat?endT(t.dueT)??1e9:t.due&&t.due===d?endT(t.dueT)??1440:1e9;
+/* ---- Wrapping: a flexible task pauses for fixed ones and resumes afterwards ----
+   `dur` is always working time. `segs` are the stretches actually worked, `end` is when it finishes. */
+const PIECE=10; /* don't start something less than this many minutes before a meeting */
+const byStart=(a,b)=>a.start-b.start;
+function wrap(s,d,fixed,whole){const segs=[];let c=s,left=d;if(!whole)for(const f of fixed){const fe=f.start+f.dur;if(fe<=c)continue;
+    if(f.start<=c){if(segs.length)c=fe;continue}
+    if(f.start>=c+left)break;segs.push([c,f.start]);left-=f.start-c;c=fe}
+  segs.push([c,c+left]);return{segs,e:c+left}}
+/* minutes worked between s and a clock time, leaving out meetings */
+function workUntil(s,until,fixed,whole){if(whole||until<=s)return until-s;let n=0,c=s;for(const f of fixed){const fe=f.start+f.dur;if(fe<=c)continue;if(f.start<=c){if(n)c=fe;continue}if(f.start>=until)break;n+=f.start-c;c=fe}return n+Math.max(0,until-c)}
+const endOf=x=>x.end??x.start+x.dur;
+/* First good place for x at or after s: not inside a meeting, wrapping around any in the way, clear of locked tasks. */
+function place(x,s,d,fixed,locks=[]){const own=f=>f.start<x.start&&f.start+f.dur>x.start;
+  for(let g=0;g<60;g++){const s0=s;for(const f of fixed){if(own(f)&&s===x.start)continue;const fe=f.start+f.dur;if(s>=f.start&&s<fe)s=fe;else if(s<f.start&&s+d>f.start&&(x.whole||(s!==x.start&&f.start-s<PIECE)))s=fe}
+    const w=wrap(s,d,fixed,x.whole);for(const l of locks)if(s<endOf(l)&&w.e>l.start&&!(l.start<endOf(x)&&endOf(l)>x.start&&s===x.start)){s=endOf(l);break}
+    if(s===s0)break}
+  const w=wrap(s,d,fixed,x.whole);return{x,s,d,e:w.e,segs:w.segs}}
+const fixedIn=list=>list.filter(x=>x.fixed&&x.start!=null).sort(byStart);
 function dayList(tasks,d){const out=[];for(const t of tasks){if(t.kind)continue;
     if(!t.repeat){if(t.date===d)out.push({...t,key:t.id,lim:limitOn(t,d)})}
     else if(occurs(t,d)){const o=t.ov&&t.ov[d];if(o&&o.skip)continue;out.push({...t,...(o||{}),date:d,key:t.id+'@'+d,sid:t.id,lim:limitOn({...t,...(o||{})},d)})}}
+  const fx=fixedIn(out);for(const t of out)if(t.start!=null){const w=wrap(t.start,t.dur,t.fixed?[]:fx,t.whole);t.end=w.e;t.segs=w.segs}
   return out.sort((a,b)=>(a.start??-1)-(b.start??-1)||a.dur-b.dur)}
 const MIN=5;
-const lateBy=r=>Math.max(0,r.s+r.d-(r.x.lim??1e9));
+const lateBy=r=>Math.max(0,r.e-(r.x.lim??1e9));
 /* If a layout makes a task miss its deadline, move that task ahead of others until it fits. */
-function honor(rows,still,floor){let cur=rows.slice().sort((a,b)=>a.s-b.s);const bad=L=>L.reduce((n,r)=>n+lateBy(r),0),bumped=[];
-  const pack=L=>{let c=floor;return L.map(r=>{let s=Math.max(r.s,c);for(const f of still)if(s<f.start+f.dur&&s+r.d>f.start)s=f.start+f.dur;c=s+r.d;return{...r,s}})};
+function honor(rows,fixed,locks,floor){let cur=rows.slice().sort((a,b)=>a.s-b.s);const bad=L=>L.reduce((n,r)=>n+lateBy(r),0),bumped=[];
+  const pack=L=>{let c=floor;return L.map(r=>{const q=place(r.x,Math.max(r.s,c),r.d,fixed,locks);c=q.e;return q})};
   for(let g=0;g<rows.length&&bad(cur)>0;g++){let best=null;const i=cur.findIndex(r=>lateBy(r)>0&&!bumped.includes(r.x.key));if(i<0)break;const v=cur[i];
     for(let j=i-1;j>=0;j--){const L=cur.slice();L.splice(i,1);L.splice(j,0,{...v,s:Math.min(v.s,cur[j].s)});const q=pack(L);if(!best||bad(q)<bad(best))best=q;if(!bad(q))break}
-    if(!best||bad(best)>=bad(cur)){const lo=i?cur[i-1].s+cur[i-1].d:floor,L=cur.slice();best=null; /* stay in order, as late as the deadline allows */
-      for(const c of[v.x.lim-v.d,...still.map(f=>f.start-v.d).sort((a,b)=>b-a),lo]){if(c<lo||c>v.s)continue;L[i]={...v,s:c};const q=pack(L);if(bad(q)<bad(best||cur)){best=q;if(!bad(q))break}}
+    if(!best||bad(best)>=bad(cur)){const lo=i?cur[i-1].e:floor,L=cur.slice();best=null; /* stay in order, as late as the deadline allows */
+      for(const c of[v.x.lim-v.d,...fixed.concat(locks).map(f=>f.start-v.d).sort((a,b)=>b-a),lo]){if(c<lo||c>v.s)continue;L[i]={...v,s:c};const q=pack(L);if(bad(q)<bad(best||cur)){best=q;if(!bad(q))break}}
       if(!best){bumped.push(v.x.key);continue}}
     cur=best;bumped.push(v.x.key)}
   return{rows:cur,bumped:cur.filter(r=>bumped.includes(r.x.key)&&!lateBy(r)).map(r=>r.x)}}
-const lateRows=rows=>rows.filter(r=>lateBy(r)>0&&r.s+r.d>r.x.start+r.x.dur).map(r=>({x:r.x,by:lateBy(r)}));
-/* Everything after `task` that can still move, re-laid so it fits a new end time.
-   Deliberate overlaps stay; fixed and locked items never move. */
+const lateRows=rows=>rows.filter(r=>lateBy(r)>0&&r.e>endOf(r.x)).map(r=>({x:r.x,by:lateBy(r)}));
+/* Everything after `task` that can still move, re-laid so it fits a new finishing time (clock time).
+   Deliberate overlaps stay. Fixed tasks never move: others wrap around them. Locked ones are stepped over. */
 function plan({list,task,newEnd,how,locks={},man={},dayEnd=1440}){
-  const end0=task.start+task.dur,by=newEnd-end0;
-  const later=list.filter(x=>x.key!==task.key&&x.start!=null&&!x.done&&x.start>=end0).sort((a,b)=>a.start-b.start);
-  const still=later.filter(x=>x.fixed||locks[x.key]),flex=later.filter(x=>!(x.fixed||locks[x.key]));
-  const lay=(durs,starts,hop)=>{const pos=[{e0:end0,e:newEnd}],out={};
-    for(const x of flex){const d=durs[x.key]??x.dur;let s=starts[x.key]??x.start;
-      const e0=x.start+x.dur;
-      for(const p of pos)if(p.e0<=x.start)s=Math.max(s,p.e);
-      if(hop)for(const f of still){const fe=f.start+f.dur;
-        if(f.start<e0&&fe>x.start)continue;
-        if(s<fe&&s+d>f.start)s=f.start>=e0&&s<=x.start&&by<0?x.start:Math.max(s,fe)}
-      pos.push({e0,e:s+d});out[x.key]={s,d}}
+  const end0=endOf(task),by=newEnd-end0,rest=list.filter(x=>x.key!==task.key&&x.start!=null),fixed=fixedIn(rest);
+  const later=rest.filter(x=>!x.done&&x.start>=end0||!x.done&&x.fixed&&x.start+x.dur>task.start&&x.start>=task.start).sort(byStart);
+  const held=later.filter(x=>!x.fixed&&locks[x.key]),flex=later.filter(x=>!(x.fixed||locks[x.key]));
+  const lay=(durs,starts)=>{const pos=[{e0:end0,e:newEnd}],out={};
+    for(const x of flex){let s=starts[x.key]??x.start;for(const p of pos)if(p.e0<=x.start)s=Math.max(s,p.e);
+      const q=place(x,s,durs[x.key]??x.dur,fixed,held);pos.push({e0:endOf(x),e:q.e});out[x.key]=q}
     return out};
-  const durs={},starts={};
-  if(by>0&&(how==='next'||how==='share')){
-    const raw=lay({},{},false),stop=still.find(f=>f.start>=end0)?.start??1e9;
-    const chain=flex.filter(x=>raw[x.key].s>x.start&&x.start<stop);
-    if(chain.length){let need=how==='next'?raw[chain[0].key].s-chain[0].start:raw[chain[chain.length-1].key].s-chain[chain.length-1].start;
-      if(how==='next'){for(const x of chain){const c=Math.min(need,Math.max(0,x.dur-MIN));durs[x.key]=x.dur-c;need-=c;if(need<=0)break}}
-      else{let pool=chain.slice();for(const x of chain)durs[x.key]=x.dur;
-        while(need>0&&pool.length){const sum=pool.reduce((a,x)=>a+x.dur,0),n0=need;
-          for(const x of pool){const c=Math.min(need,Math.max(1,Math.floor(n0*x.dur/sum)),durs[x.key]-MIN);if(c>0){durs[x.key]-=c;need-=c}}
-          pool=pool.filter(x=>durs[x.key]>MIN)}}}}
-  if(by<0&&how==='pull')for(const x of flex){let s=x.start+by;for(const f of still)if(f.start+f.dur<=x.start)s=Math.max(s,f.start+f.dur);starts[x.key]=s}
-  if(by<0&&how==='grow'&&flex.length&&!(still[0]&&still[0].start<flex[0].start)){const x=flex[0];starts[x.key]=x.start+by;durs[x.key]=x.dur-by}
+  let durs={};const starts={};
+  if(by>0&&(how==='next'||how==='share')){const raw=lay({},{}),chain=flex.filter(x=>raw[x.key].s>x.start||raw[x.key].e>endOf(x));
+    const cut=T=>{const o={};let need=T;if(how==='next'){for(const x of chain){const c=Math.min(need,Math.max(0,x.dur-MIN));o[x.key]=x.dur-c;need-=c}return o}
+      let pool=chain.filter(x=>x.dur>MIN);for(const x of chain)o[x.key]=x.dur;
+      while(need>0&&pool.length){const sum=pool.reduce((a,x)=>a+x.dur,0),n0=need;for(const x of pool){const c=Math.min(need,Math.max(1,Math.floor(n0*x.dur/sum)),o[x.key]-MIN);if(c>0){o[x.key]-=c;need-=c}}pool=pool.filter(x=>o[x.key]>MIN)}return o};
+    if(chain.length){const last=chain[chain.length-1],over=T=>{const q=lay(cut(T),{});return(how==='next'?chain:[last]).reduce((n,x)=>n+Math.max(0,q[x.key].e-endOf(x)),0)};
+      let lo=0,hi=chain.reduce((n,x)=>n+Math.max(0,x.dur-MIN),0);const best=over(hi),fits=T=>over(T)<=best;while(lo<hi){const m=(lo+hi)>>1;fits(m)?hi=m:lo=m+1}durs=cut(lo)}}
+  if(by<0&&how==='pull')for(const x of flex){let s=x.start+by;for(const f of fixed.concat(held))if(endOf(f)<=x.start)s=Math.max(s,endOf(f));starts[x.key]=s}
+  if(by<0&&how==='grow'&&flex.length&&!fixed.concat(held).some(f=>f.start>=newEnd&&f.start<flex[0].start)){const x=flex[0];starts[x.key]=x.start+by;durs[x.key]=x.dur-by}
   for(const k in man)durs[k]=man[k];
-  const raw0=lay(durs,starts,true);const fx=honor(flex.map(x=>({x,s:raw0[x.key].s,d:raw0[x.key].d})),still,newEnd);const pos={};fx.rows.forEach(q=>pos[q.x.key]=q);
-  const rows=later.map(x=>pos[x.key]?{x,s:pos[x.key].s,d:pos[x.key].d}:{x,s:x.start,d:x.dur,still:true});
+  const raw0=lay(durs,starts),fx=honor(flex.map(x=>raw0[x.key]),fixed,held,newEnd),pos={};fx.rows.forEach(q=>pos[q.x.key]=q);
+  const rows=later.map(x=>pos[x.key]||{x,s:x.start,d:x.dur,e:endOf(x),segs:x.segs||[[x.start,x.start+x.dur]],still:true});
   const changed=rows.filter(r=>r.s!==r.x.start||r.d!==r.x.dur);
-  const hit=still.find(f=>f.start>=end0&&f.start<newEnd);
-  const last=rows.reduce((m,r)=>r.still?m:Math.max(m,r.s+r.d),newEnd),was=later.reduce((m,x)=>Math.max(m,x.start+x.dur),end0);
-  const late=lateRows(rows);if(by>0&&newEnd>(task.lim??1e9))late.unshift({x:task,by:newEnd-task.lim});
-  return{rows,changed,hit,late,bumped:fx.bumped.filter(x=>!late.some(l=>l.x.key===x.key)),over:last>dayEnd&&last>was?last-dayEnd:0}}
-function catchUp({list,now,dayEnd,squeeze}){const cur0=Math.ceil(now/5)*5;
-  const items=list.filter(x=>x.start!=null&&!x.done&&!x.fixed).sort((a,b)=>a.start-b.start);
-  const still=list.filter(x=>x.start!=null&&!x.done&&x.fixed&&x.start+x.dur>now).sort((a,b)=>a.start-b.start);
-  const run=f=>{let c=cur0;const rows=items.map(x=>{const d=f<1?Math.max(MIN,Math.floor(x.dur*f/5)*5):x.dur;let s=Math.max(c,x.start);
-      for(const q of still)if(s<q.start+q.dur&&s+d>q.start)s=q.start+q.dur;c=s+d;return{x,s,d}});const h=honor(rows,still,cur0);return{rows:h.rows,bumped:h.bumped,late:lateRows(h.rows),end:Math.max(cur0,...h.rows.map(q=>q.s+q.d))}};
+  const hit=held.find(f=>f.start<newEnd)||(task.whole&&fixed.find(f=>f.start>=end0&&f.start<newEnd&&!f.done))||undefined;
+  const last=rows.reduce((m,r)=>r.still?m:Math.max(m,r.e),newEnd),was=later.reduce((m,x)=>Math.max(m,endOf(x)),end0);
+  const late=lateRows(rows.filter(r=>!r.still));if(by>0&&newEnd>(task.lim??1e9))late.unshift({x:task,by:newEnd-task.lim});
+  return{rows,changed,hit,late,fixed,bumped:fx.bumped.filter(x=>!late.some(l=>l.x.key===x.key)),over:last>dayEnd&&last>was?last-dayEnd:0}}
+function catchUp({list,now,dayEnd,squeeze}){const cur0=Math.ceil(now/5)*5,fixed=fixedIn(list);
+  const items=list.filter(x=>x.start!=null&&!x.done&&!x.fixed).sort(byStart);
+  const run=f=>{let c=cur0;const rows=items.map(x=>{const d=f<1?Math.max(MIN,Math.floor(x.dur*f/5)*5):x.dur,q=place(x,Math.max(c,x.start),d,fixed);c=q.e;return q});const h=honor(rows,fixed,[],cur0);return{rows:h.rows,bumped:h.bumped,late:lateRows(h.rows),end:Math.max(cur0,...h.rows.map(q=>q.e))}};
   let f=1,r=run(1);if(squeeze)while((r.end>dayEnd||r.late.length)&&f>.3){f-=.05;r=run(f)}
   return{...r,changed:r.rows.filter(q=>q.s!==q.x.start||q.d!==q.x.dur),over:Math.max(0,r.end-dayEnd)}}
 /* Last minute usable for task t on day d, or -1 once its deadline has gone by. */
-const capOn=(t,d,dayEnd,now)=>!t||t.repeat||!t.due||t.due<now?dayEnd:d>t.due?-1:d===t.due?Math.min(Math.max(dayEnd,t.dueT??0),t.dueT??dayEnd):dayEnd;
+const capOn=(t,d,dayEnd,now)=>!t||t.repeat||!t.due||t.due<now?dayEnd:d>t.due?-1:d===t.due?Math.min(dayEnd,endT(t.dueT)??dayEnd):dayEnd;
 function findGap(list,need,from,dayEnd){let c=Math.ceil(from/5)*5;
-  for(const x of list.filter(x=>x.start!=null).sort((a,b)=>a.start-b.start)){if(x.start+x.dur<=c)continue;if(x.start-c>=need)break;c=Math.max(c,x.start+x.dur)}
+  for(const[a,b]of list.filter(x=>x.start!=null).flatMap(x=>x.segs||[[x.start,x.start+x.dur]]).sort((p,q)=>p[0]-q[0])){if(b<=c)continue;if(a-c>=need)break;c=Math.max(c,b)}
   c=Math.ceil(c/5)*5;return c+need<=dayEnd?c:null}
 const WD=['sun','mon','tue','wed','thu','fri','sat'];
 /* "Gym tomorrow 6pm for 45 min every weekday" -> fields */
@@ -210,15 +223,15 @@ function parseText(str,today,now){let s=' '+str+' ',r={};const eat=(re,f)=>{cons
   eat(/\severy weekday(?=\s)/i,()=>{r.repeat={freq:'weekly',every:1,days:[1,2,3,4,5]}})||
   eat(new RegExp('\\severy '+WDR+'s?(?=\\s)','i'),m=>{const w=WD.indexOf(m[1].slice(0,3).toLowerCase());r.repeat={freq:'weekly',every:1,days:[w]};r.date=addD(today,(w-pd(today).getDay()+7)%7)})||
   eat(/\s(?:every (week|month)|weekly|monthly)(?=\s)/i,m=>{r.repeat={freq:/month/i.test(m[0])?'monthly':'weekly',every:1}});
-  const clock=m=>{if(/noon/i.test(m))return 720;const q=m.match(/(\d{1,2})(?::(\d\d))? ?(am|pm)?/i);let h=+q[1];if(h>23||+(q[2]||0)>59)return null;const p=(q[3]||'').toLowerCase();if(p==='pm'&&h<12)h+=12;if(p==='am'&&h===12)h=0;if(!p&&h<7)h+=12;return h*60+ +(q[2]||0)};
+  const clock=m=>{if(/midnight/i.test(m))return 1440;if(/noon/i.test(m))return 720;const q=m.match(/(\d{1,2})(?::(\d\d))? ?(am|pm)?/i);let h=+q[1];if(h>23||+(q[2]||0)>59)return null;const p=(q[3]||'').toLowerCase();if(p==='pm'&&h<12)h+=12;if(p==='am'&&h===12)h=0;if(!p&&h>0&&h<7)h+=12;return endT(h*60+ +(q[2]||0))};
   const dayOf=w=>{w=w.toLowerCase();if(/^today|^tonight/.test(w))return today;if(/^tom|^tmrw/.test(w))return addD(today,1);const q=w.match(/^(\d{1,2})\/(\d{1,2})$/);if(q){if(+q[1]>12||+q[1]<1||+q[2]<1||+q[2]>31)return null;let k=dk(new Date(+today.slice(0,4),q[1]-1,+q[2]));return k<today?dk(new Date(+today.slice(0,4)+1,q[1]-1,+q[2])):k}return addD(today,((WD.indexOf(w.slice(0,3))-pd(today).getDay()+6)%7)+1)};
-  const DW='(today|tonight|tomorrow|tmrw|\\d{1,2}\\/\\d{1,2}|'+WDR.slice(1,-1)+')',TW='(\\d{1,2}:\\d\\d ?(?:am|pm)?|\\d{1,2} ?(?:am|pm)|noon)';
+  const DW='(today|tonight|tomorrow|tmrw|\\d{1,2}\\/\\d{1,2}|'+WDR.slice(1,-1)+')',TW='(\\d{1,2}:\\d\\d ?(?:am|pm)?|\\d{1,2} ?(?:am|pm)|noon|midnight)';
   eat(new RegExp('\\s(?:due|by|before|deadline)(?: on| by)? '+DW+'(?:,? (?:at |by )?'+TW+')?(?=\\s)','i'),m=>{const d=dayOf(m[1]);if(!d)return false;r.due=d;if(m[2])r.dueT=clock(m[2])})||
   eat(new RegExp('\\s(?:due|by|before|deadline)(?: at| by)? '+TW+'(?=\\s)','i'),m=>{const c=clock(m[1]);if(c==null)return false;r.due='?';r.dueT=c});
   const mins=(n,u)=>Math.round(parseFloat(n)*(/^h/i.test(u)?60:1));
   eat(/\s(?:for )?(\d+) ?h(?:ours?|rs?)? ?(\d+) ?m(?:in(?:ute)?s?)?(?=\s)/i,m=>{r.dur=+m[1]*60+ +m[2]})||
   eat(/\s(?:for )?(\d+(?:\.\d+)?) ?(h|hrs?|hours?|m|mins?|minutes?)(?=\s)/i,m=>{r.dur=mins(m[1],m[2])})||eat(/\sfor (?:an|one) hour(?=\s)/i,()=>{r.dur=60});
-  const tm=(h,m,ap,ap2)=>{h=+h;const p=(ap||ap2||'').toLowerCase();if(h>23||+m>59||(p&&h>12))return null;if(p[0]==='p'&&h<12)h+=12;if(p[0]==='a'&&h===12)h=0;if(!p&&h<7)h+=12;return h*60+ +(m||0)};
+  const tm=(h,m,ap,ap2)=>{h=+h;const p=(ap||ap2||'').toLowerCase();if(h>23||+m>59||(p&&h>12))return null;if(p[0]==='p'&&h<12)h+=12;if(p[0]==='a'&&h===12)h=0;if(!p&&h>0&&h<7)h+=12;return h*60+ +(m||0)};
   eat(/\s(?:from |at )?(\d{1,2})(?::(\d\d))? ?(am|pm)? ?(?:-|–|to) ?(\d{1,2})(?::(\d\d))? ?(am|pm)?(?=\s)/i,m=>{if(!m[3]&&!m[6]&&!m[2]&&!m[5]&&!/from|at/i.test(m[0]))return false;
     const b=tm(m[4],m[5],m[6]);let a=tm(m[1],m[2],m[3],m[6]);if(a==null||b==null)return false;if(a>=b&&!m[3])a-=720;if(a<0||a>=b)return false;r.start=a;r.dur=b-a})||
   eat(/\s(?:at )?(\d{1,2})(?::(\d\d))? ?(am|pm)(?=\s)/i,m=>{const a=tm(m[1],m[2],m[3]);if(a==null)return false;r.start=a})||
@@ -262,6 +275,8 @@ function readIcs(txt){const L=txt.replace(/\r?\n[ \t]/g,'').split(/\r?\n/),ev=[]
   for(const c of odd){const p=out.get('ics'+hash(c.uid||''));if(p)(p.ov=p.ov||{})[c.rid.date]={skip:true};if(!c.off){const t={...base(c),id:'ics'+hash(c.uid+c.rid.date)};out.set(t.id,t)}}
   return[...out.values()]}
 
+/* Change these two with each release. They show in Settings, under About. */
+const VERSION='1.6',RELEASED='2026-12-15';
 const CFG=window.STRETCH||{},$=s=>document.querySelector(s),esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const ic=n=>'<svg class="i" viewBox="0 0 24 24" aria-hidden="true">'+(ICONS[n]||ICONS.Circle)+'</svg>';
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7),today=()=>dk(new Date()),nowM=()=>{const d=new Date();return d.getHours()*60+d.getMinutes()};
@@ -296,9 +311,15 @@ async function connect(){if(!window.claude||!claude.use){S.ready=true;return}
   }catch(e){S.ready=true;clearTimeout(t);render()}}
 const saveSet=o=>{S.set={...S.set,...o};store('settings',{...S.set,id:'settings',kind:'settings'});document.body.classList.toggle('easy',S.set.easy)};
 /* ---------- changes with undo ---------- */
-const all=()=>[...S.tasks.values()],day=d=>dayList(all(),d),timed=d=>day(d).filter(t=>t.start!=null);
-const get=key=>{if(!key)return null;const[id,d]=key.split('@');const t=S.tasks.get(id);if(!t)return null;const o=d?{...t,...(t.ov&&t.ov[d]||{}),date:d,key,sid:id}:{...t,key};o.lim=limitOn(o,o.date);return o};
-const strip=t=>{const{key,sid,lim,act,...r}=t;return r};
+const all=()=>[...S.tasks.values()],/* a deadline that has already passed can't be protected any more */
+  limNow=(l,d)=>d===today()&&l<nowM()?1e9:l,day=d=>{const L=dayList(all(),d);L.forEach(t=>t.lim=limNow(t.lim,d));return L},timed=d=>day(d).filter(t=>t.start!=null);
+const get=key=>{if(!key)return null;const[id,d]=key.split('@');const t=S.tasks.get(id);if(!t)return null;const o=d?{...t,...(t.ov&&t.ov[d]||{}),date:d,key,sid:id}:{...t,key};o.lim=limNow(limitOn(o,o.date),o.date);if(o.date&&o.start!=null){const w=wrapOf(o);o.end=w.e;o.segs=w.segs}return o}
+/* fixed tasks on a day, and how a task wraps around them */
+const blocksOn=(d,key)=>fixedIn(dayList(all(),d)).filter(x=>x.key!==key);
+const wrapOf=t=>wrap(t.start,t.dur,t.fixed||!t.date?[]:blocksOn(t.date,t.key),t.whole);
+const leftOf=(t,n)=>(t.segs||[[t.start,t.start+t.dur]]).reduce((a,[b,e])=>a+Math.max(0,e-Math.max(b,n)),0);
+const endTxt=t=>{const w=wrapOf(t),b=w.segs.length>1?blocksOn(t.date,t.key).filter(f=>f.start>=t.start&&f.start<w.e):[];return'Ends '+fm(w.e)+(b.length?', pausing for '+(b.length===1?b[0].title:pl(b.length,'fixed task')):'')};;
+const strip=t=>{const{key,sid,lim,act,end,segs,...r}=t;return r};
 class Batch{constructor(){this.m=new Map()}
   cur(id){return this.m.has(id)?this.m.get(id):S.tasks.get(id)}
   put(t){const c=strip(t);this.m.set(c.id,c);return c}
@@ -313,24 +334,28 @@ function undo(){const c=S.undo.pop();if(!c)return;S.redo.push(c);c.forEach(x=>st
 function redo(){const c=S.redo.pop();if(!c)return;S.undo.push(c);c.forEach(x=>store(x.id,x.a));render();toast('Redone')}
 let tt;function toast(m,bs=[]){clearTimeout(tt);const h=document.createElement('div');h.append(m);bs.forEach(([l,f])=>{const b=document.createElement('button');b.textContent=l;b.onclick=()=>{$('#toast').replaceChildren();f()};h.append(b)});(dlg().open?dlg():document.body).append($('#toast'));$('#toast').replaceChildren(h);tt=setTimeout(()=>$('#toast').replaceChildren(),bs.length?8000:2500)}
 /* ---------- deadlines ---------- */
-const dueS=t=>t.repeat?(t.dueT!=null?'Finish by '+fm(t.dueT):''):t.due?'Due '+(t.due===t.date&&t.dueT!=null?'':dl(t.due)+(t.dueT!=null?', ':''))+(t.dueT!=null?fm(t.dueT):''):'';
-const dueMiss=t=>{if(t.done)return false;if(t.repeat)return t.start!=null&&t.dueT!=null&&t.start+t.dur>t.dueT;if(!t.due)return false;const T=today();if(t.due<T||t.due===T&&t.dueT!=null&&t.dueT<nowM())return true;return!!t.date&&(t.date>t.due||t.date===t.due&&t.start!=null&&t.start+t.dur>(t.dueT??1440))};
-const dueH=t=>dueS(t)?`<small class="due ${dueMiss(t)?'bad':''}">${ic('Flag')}${dueS(t)}${dueMiss(t)&&!t.repeat&&(t.due<today()||t.due===today()&&t.dueT!=null&&t.dueT<nowM())?', deadline passed':dueMiss(t)?', planned too late':''}</small>`:'';
-const cap=(t,d)=>capOn(t,d,S.set.dayEnd,today());
-const lateH=L=>L.length?`<p class="wn late">${L.map(l=>`<b>${esc(l.x.title)}</b> would finish ${fd(l.by)} after its ${fm(l.x.lim)} deadline.`).join(' ')}</p>`:'';
-const bumpH=L=>L&&L.length?`<p class="hint">${ic('Flag')} ${L.map(x=>`${esc(x.title)} is placed to meet its ${fm(x.lim)} deadline.`).join(' ')}</p>`:'';
+const fmE=m=>endT(m)===1440?'midnight':fm(m),dueIn=v=>endT(vt(v));
+const dueS=t=>t.repeat?(t.dueT!=null?'Finish by '+fmE(t.dueT):''):t.due?'Due '+(t.due===t.date&&t.dueT!=null?'':dl(t.due)+(t.dueT!=null?', ':''))+(t.dueT!=null?fmE(t.dueT):''):'';
+const dueMiss=t=>{if(t.done)return false;if(t.repeat)return t.start!=null&&t.dueT!=null&&endOf(t)>endT(t.dueT);if(!t.due)return false;const T=today();if(t.due<T||t.due===T&&t.dueT!=null&&endT(t.dueT)<nowM())return true;return!!t.date&&(t.date>t.due||t.date===t.due&&t.start!=null&&endOf(t)>(endT(t.dueT)??1440))};
+const dueH=t=>dueS(t)?`<small class="due ${dueMiss(t)?'bad':''}">${ic('Flag')}${dueS(t)}${dueMiss(t)&&!t.repeat&&(t.due<today()||t.due===today()&&t.dueT!=null&&endT(t.dueT)<nowM())?', deadline passed':dueMiss(t)?', planned too late':''}</small>`:'';
+const passed=t=>!t.repeat&&!!t.due&&(t.due<today()||t.due===today()&&t.dueT!=null&&endT(t.dueT)<=nowM());
+const cap=(t,d)=>passed(t)?S.set.dayEnd:capOn(t,d,S.set.dayEnd,today());
+const lateH=L=>L.length?`<p class="wn late">${L.map(l=>`<b>${esc(l.x.title)}</b> would finish ${fd(l.by)} after its ${fmE(l.x.lim)} deadline.`).join(' ')}</p>`:'';
+const bumpH=L=>L&&L.length?`<p class="hint">${ic('Flag')} ${L.map(x=>`${esc(x.title)} is placed to meet its ${fmE(x.lim)} deadline.`).join(' ')}</p>`:'';
 /* ---------- pieces (also used to draw the help pictures) ---------- */
 const bt=(a,l,c='',i='',v='')=>`<button class="bt ${c}" data-a="${a}" data-v="${esc(v)}">${i?ic(i):''}${l}</button>`;
 const REP=r=>r.freq==='weekly'&&r.days&&r.days.length===5&&!r.days.includes(0)&&!r.days.includes(6)?'Weekdays':({daily:'Daily',weekly:'Weekly',monthly:'Monthly',yearly:'Yearly'})[r.freq];
-function rowH(t,now){const e=t.start+t.dur,live=now!=null&&!t.done&&t.start<=now,run=live&&now<e,late=live&&now>=e,h=Math.max(46,Math.min(190,t.dur*.95)),sd=t.subs||[];
-  const strip=t.act?`<div class="go"><span>${run?fd(e-now)+' left':now-e<1?'Time’s up':fd(now-e)+' over'}</span>${bt('more','Need more time','y','',t.key)}${run?bt('focus','Focus','','',t.key):bt('fin','Finished','','',t.key)}</div>`:'';
-  return`<div class="row c${t.color||0} ${t.done?'dn':''} ${late?'late':''}" data-k="${esc(t.key)}" style="min-height:${h}px"><time>${fm(t.start)}</time>
-  <button class="pill" data-a="edit" data-v="${esc(t.key)}" aria-label="Open ${esc(t.title)}" style="height:${h}px">${run?`<u style="height:${(now-t.start)/t.dur*100}%"></u>`:''}${ic(t.icon)}${t.dur>=20&&!t.fixed?'<i class="gr"></i>':''}</button>
-  <div class="tx"><button data-a="edit" data-v="${esc(t.key)}"><small class="meta">${fm(t.start)} to ${fm(e)}, ${fd(t.dur)}</small><span class="tl"><b>${esc(t.title)}</b>${t.fixed?ic('Lock'):''}${t.repeat?ic('Repeat'):''}${t.energy>0?ic('Zap').repeat(t.energy):''}</span>${dueH(t)}${sd.length?`<small>${sd.filter(s=>s.d).length} of ${pl(sd.length,'subtask')} done</small>`:''}${t.tz?`<small>${esc(t.tzNote||'')}</small>`:''}${t.from?`<small>${esc(t.from)}</small>`:''}</button>${strip}</div>
-  <button class="ck ${t.done?'on':''}" data-a="check" data-v="${esc(t.key)}" aria-pressed="${!!t.done}" aria-label="Mark ${esc(t.title)} done"><i>${ic('Check')}</i></button></div>`}
-function tracks(A,h=150){const{task,p,newEnd}=A,s0=task.start,L=p.rows.map(r=>r);let e=Math.max(newEnd,task.start+task.dur);L.forEach(r=>{if(r.x.start<s0+420)e=Math.max(e,Math.min(s0+480,Math.max(r.s+r.d,r.x.start+r.x.dur)))});
-  const k=h/(e-s0),bx=(t,s,d,me)=>s>=e?'':`<div class="c${t.color||0} ${me?'me':''} ${t.fixed?'fx':''}" style="top:${(s-s0)*k}px;height:${Math.max(4,d*k-1.5)}px">${d*k>13?esc(t.title):''}</div>`;
-  return`<div class="ba"><div><p>Before</p><div class="tr" style="height:${h}px">${bx(task,s0,task.dur,1)}${L.map(r=>bx(r.x,r.x.start,r.x.dur)).join('')}</div></div><div><p>After</p><div class="tr" style="height:${h}px">${bx(task,s0,newEnd-s0,1)}${A.extra&&A.extra.start!=null&&A.extra.date===task.date?bx({...task,title:A.extra.title},A.extra.start,A.extra.dur,1):''}${L.map(r=>bx(r.x,r.s,r.d)).join('')}</div></div></div>`}
+function rowH(t,now,k=0){const sg=t.segs||[[t.start,t.start+t.dur]],[a,b]=sg[k],n=sg.length,end=sg[n-1][1],len=b-a,lastS=k===n-1,run=now!=null&&!t.done&&a<=now&&now<b,late=now!=null&&!t.done&&now>=end,wait=now!=null&&!t.done&&k>0&&now>=sg[k-1][1]&&now<a,h=Math.max(46,Math.min(190,len*.95)),sd=t.subs||[],K=esc(t.key);
+  const strip=t.act&&(run||wait||late&&lastS)?`<div class="go"><span>${run?fd(leftOf(t,now))+' left':wait?`Paused, ${fd(leftOf(t,now))} left`:now-end<1?'Time’s up':fd(now-end)+' over'}</span>${bt('more','Need more time','y','',t.key)}${late?bt('fin','Finished','','',t.key):bt('focus','Focus','','',t.key)}</div>`:'';
+  return`<div class="row c${t.color||0} ${t.done?'dn':''} ${late?'late':''} ${k?'cont':''}" data-k="${K}" data-i="${k}" data-s="${a}" data-e="${b}" style="min-height:${h}px"><time>${fm(a)}</time>
+  <button class="pill ${lastS?'':'cut'}" data-a="edit" data-v="${K}" aria-label="Open ${esc(t.title)}" style="height:${h}px">${run?`<u style="height:${(now-a)/len*100}%"></u>`:''}${ic(t.icon)}${len>=20&&!t.fixed&&lastS?'<i class="gr"></i>':''}</button>
+  <div class="tx"><button data-a="edit" data-v="${K}"><small class="meta">${fm(a)} to ${fm(b)}, ${fd(len)}</small><span class="tl"><b>${esc(t.title)}</b>${t.fixed?ic('Lock'):''}${t.repeat?ic('Repeat'):''}${!k&&t.energy>0?ic('Zap').repeat(t.energy):''}</span>${n>1?`<small class="pt">${k?`Part ${k+1} of ${n}, picks up again here`:`Part 1 of ${n}, ${fd(t.dur)} in all`}</small>`:''}${lastS?dueH(t):''}${!k&&sd.length?`<small>${sd.filter(s=>s.d).length} of ${pl(sd.length,'subtask')} done</small>`:''}${!k&&t.tz?`<small>${esc(t.tzNote||'')}</small>`:''}${t.from?`<small>${esc(t.from)}</small>`:''}</button>${strip}</div>
+  ${lastS?`<button class="ck ${t.done?'on':''}" data-a="check" data-v="${K}" aria-pressed="${!!t.done}" aria-label="Mark ${esc(t.title)} done"><i>${ic('Check')}</i></button>`:'<span></span>'}</div>`}
+function tracks(A,h=150){const{task,p,newEnd}=A,s0=task.start,fx=p.fixed||[],mine=(p.hit||task.whole)?[[s0,newEnd]]:wrap(s0,workUntil(s0,newEnd,fx,task.whole),fx,task.whole).segs,was=task.segs||[[s0,endOf(task)]];let e=Math.max(newEnd,endOf(task));
+  const others=fx.filter(f=>f.start+f.dur>s0&&!p.rows.some(r=>r.x.key===f.key)).map(f=>({x:f,segs:[[f.start,f.start+f.dur]]})),L=[...p.rows,...others];L.forEach(r=>{if(r.x.start<s0+420)e=Math.max(e,Math.min(s0+480,Math.max(r.segs[r.segs.length-1][1],endOf(r.x))))});
+  const k=h/(e-s0),bx=(t,sg,me)=>sg.map(([a,b])=>{a=Math.max(a,s0);return a>=e||b<=a?'':`<div class="c${t.color||0} ${me?'me':''} ${t.fixed?'fx':''}" style="top:${(a-s0)*k}px;height:${Math.max(4,(b-a)*k-1.5)}px">${(b-a)*k>13?esc(t.title):''}</div>`}).join(''),
+    xt=A.extra&&A.extra.start!=null&&A.extra.date===task.date;
+  return`<div class="ba"><div><p>Before</p><div class="tr" style="height:${h}px">${bx(task,was,1)}${L.map(r=>bx(r.x,r.x.segs||[[r.x.start,r.x.start+r.x.dur]])).join('')}</div></div><div><p>After</p><div class="tr" style="height:${h}px">${bx(task,mine,1)}${xt?bx({...task,title:A.extra.title},[[A.extra.start,A.extra.start+A.extra.dur]],1):''}${L.map(r=>bx(r.x,r.segs)).join('')}</div></div></div>`}
 const HOWS={push:'Push everything later',next:'Take it from the next task',share:'Spread it out',gap:'Finish later today',tomorrow:'Finish tomorrow',inbox:'Save the rest to my inbox',pull:'Start everything sooner',grow:'Give it to the next task',fill:'Do an inbox task',free:'Keep it free'};
 const howH=(list,on,sub,none='Not possible here')=>`<div class="how">${list.map(h=>`<button data-a="how" data-v="${h}" class="${h===on?'on':''}" aria-pressed="${h===on}" ${sub(h)===null?'disabled':''}>${HOWS[h]}<small>${esc(sub(h)??none)}</small></button>`).join('')}</div>`;
 const seg=(a,opts,on)=>`<div class="seg">${opts.map(([v,l])=>`<button data-a="${a}" data-v="${v}" class="${v===on?'on':''}" aria-pressed="${v===on}">${l}</button>`).join('')}</div>`;
@@ -344,8 +369,8 @@ function enH(){const L=day(S.date).filter(t=>t.energy),n=L.reduce((a,t)=>a+t.ene
   ${L.length?`<ul class="av">${L.map(t=>enRow(t)).join('')}</ul>`:'<p class="hint">No task on this day has an energy level yet.</p>'}
   <div class="f"><span class="lb">My limit for a day</span>${chips('emax',[[6,'6'],[8,'8'],[10,'10'],[12,'12'],[15,'15']],m)}</div><p class="hint">To rate a task, open it and tap “Repeat, reminders, energy”. The limit is your own guess, not a measurement, and it never moves your tasks.</p>`,f:bt('close','Back to my day','pr')}}
 /* ---------- main screen ---------- */
-const inbox=()=>all().filter(t=>!t.kind&&!t.date&&!t.done).sort((a,b)=>(a.due||'9').localeCompare(b.due||'9')||(a.dueT??1440)-(b.dueT??1440)||(b.at||0)-(a.at||0));
-function pending(){const T=today(),n=nowM(),o=[];for(let i=-14;i<=0;i++){const d=addD(T,i);for(const t of day(d)){if(t.done||t.ics)continue;if(!S.set.rpAll&&((t.repeat&&i<0)||t.start==null))continue;if(i===0&&(t.start==null||t.start+t.dur>n))continue;o.push(t)}}inbox().forEach(t=>{if(t.due&&t.due<=T)o.push({...t,key:t.id})});return o}
+const inbox=()=>all().filter(t=>!t.kind&&!t.date&&!t.done).sort((a,b)=>(a.due||'9').localeCompare(b.due||'9')||(endT(a.dueT)??1440)-(endT(b.dueT)??1440)||(b.at||0)-(a.at||0));
+function pending(){const T=today(),n=nowM(),o=[];for(let i=-14;i<=0;i++){const d=addD(T,i);for(const t of day(d)){if(t.done||t.ics)continue;if(!S.set.rpAll&&((t.repeat&&i<0)||t.start==null))continue;if(i===0&&(t.start==null||endOf(t)>n))continue;o.push(t)}}inbox().forEach(t=>{if(t.due&&t.due<=T)o.push({...t,key:t.id})});return o}
 function weekStart(k){return addD(k,-((pd(k).getDay()-S.set.week0+7)%7))}
 let dragging=false;
 function render(){if(dragging)return;const f=document.activeElement,fk=f&&f.dataset&&f.dataset.a&&!f.closest('dialog')?[f.dataset.a,f.dataset.v]:null;
@@ -360,45 +385,51 @@ function render(){if(dragging)return;const f=document.activeElement,fk=f&&f.data
   if(fk){const b=[...document.querySelectorAll('#app [data-a]')].find(x=>x.dataset.a===fk[0]&&x.dataset.v===fk[1]);b&&b.focus({preventScroll:true})}}
 function dayH(){const d=S.date,T=today(),L=day(d),ti=L.filter(t=>t.start!=null),al=L.filter(t=>t.start==null),n=d===T?nowM():d<T?1e4:null;
   if(!S.ready&&!L.length)return'<div class="empty"><h2>Loading your day</h2></div>';
-  if(d===T){const a=ti.filter(t=>!t.done&&t.start<=n&&n-t.start-t.dur<240);a.slice(-2).forEach(t=>t.act=true)}
+  if(d===T){const a=ti.filter(t=>!t.done&&t.start<=n&&n-endOf(t)<240);a.slice(-2).forEach(t=>t.act=true)}
   const mins=ti.reduce((a,t)=>a+t.dur,0),en=L.reduce((a,t)=>a+(t.energy||0),0);
   let h=L.length?`<div class="sum"><span>${pl(L.length,'task')}, ${fd(mins)}${L.some(t=>t.energy)?'':' planned'}</span>${L.some(t=>t.energy)?enBar(en,S.set.eMax):''}</div>`:'';
   if(al.length)h+=`<div class="alls">${al.map(t=>`<div class="ad c${t.color||0} ${t.done?'dn':''}"><button data-a="edit" data-v="${esc(t.key)}">${ic(t.icon)}${esc(t.title)}</button><button class="ck ${t.done?'on':''}" data-a="check" data-v="${esc(t.key)}" aria-label="Mark ${esc(t.title)} done"><i>${ic('Check')}</i></button></div>`).join('')}</div>`;
-  const dd=all().filter(t=>!t.kind&&!t.repeat&&!t.done&&t.due===d&&t.date!==d);if(dd.length)h+=`<div class="alls">${dd.map(t=>`<div class="ad c${t.color||0}"><button data-a="edit" data-v="${esc(t.id)}">${ic('Flag')}<span>${esc(t.title)} is due${t.dueT!=null?' at '+fm(t.dueT):''}<small>${t.date?'Planned for '+dl(t.date):'Not scheduled yet'}</small></span></button></div>`).join('')}</div>`;
+  const dd=all().filter(t=>!t.kind&&!t.repeat&&!t.done&&t.due===d&&t.date!==d);if(dd.length)h+=`<div class="alls">${dd.map(t=>`<div class="ad c${t.color||0}"><button data-a="edit" data-v="${esc(t.id)}">${ic('Flag')}<span>${esc(t.title)} is due${t.dueT!=null?' at '+fmE(t.dueT):''}<small>${t.date?'Planned for '+dl(t.date):'Not scheduled yet'}</small></span></button></div>`).join('')}</div>`;
   const fr=(m,i,l)=>`<div class="row frame" data-m="${m}"><time>${fm(m)}</time><button class="pill" data-a="settings" aria-label="Change ${l} time">${ic(i)}</button><div class="tx"><b>${l}</b></div><span></span></div>`;
   const gap=(a,b)=>b-a>=10?`<div class="gap"><button data-a="new" data-v="${a}">${ic('Plus')}${fd(b-a)} free</button></div>`:'';
   const s=S.set;h+='<div id="tl">';if(!ti.length||ti[0].start>=s.dayStart)h+=fr(s.dayStart,'Sunrise','Rise and shine');
   if(!L.length){h+=`<div class="empty"><h2>${d===T?'Nothing planned yet':'Nothing planned'}</h2><p>Add a task, or type something like “Gym 6pm for 45 min”.</p>${bt('new','Add a task','pr','Plus')}${all().filter(t=>!t.kind).length?'':bt('example','Try an example day','','CalendarDays')}${bt('help','How to use','','CircleHelp')}</div>`}
-  else{let c=s.dayStart;for(const t of ti){h+=t.start>c?gap(c,t.start):'';h+=rowH(t,n);c=Math.max(c,t.start+t.dur)}h+=c<s.dayEnd?gap(c,s.dayEnd):''}
-  if(!ti.length||Math.max(...ti.map(t=>t.start+t.dur))<=s.dayEnd)h+=fr(s.dayEnd,'Moon','Wind down');return h+'</div>'}
+  else{let c=s.dayStart;for(const{t,k,a,b}of ti.flatMap(t=>t.segs.map(([a,b],k)=>({t,k,a,b}))).sort((p,q)=>p.a-q.a||p.b-q.b)){h+=a>c?gap(c,a):'';h+=rowH(t,n,k);c=Math.max(c,b)}h+=c<s.dayEnd?gap(c,s.dayEnd):''}
+  if(!ti.length||Math.max(...ti.map(endOf))<=s.dayEnd)h+=fr(s.dayEnd,'Moon','Wind down');return h+'</div>'}
 let anch=[];
-function anchors(){anch=[];const v=$('#view').getBoundingClientRect();document.querySelectorAll('#tl .row').forEach(r=>{const p=r.querySelector('.pill').getBoundingClientRect(),k=r.dataset.k;if(k){const t=get(k);if(t){anch.push([t.start,p.top-v.top],[t.start+t.dur,p.bottom-v.top])}}else anch.push([+r.dataset.m,p.top-v.top+p.height/2])});
+function anchors(){anch=[];const v=$('#view').getBoundingClientRect();document.querySelectorAll('#tl .row').forEach(r=>{const p=r.querySelector('.pill').getBoundingClientRect(),k=r.dataset.k;if(k)anch.push([+r.dataset.s,p.top-v.top],[+r.dataset.e,p.bottom-v.top]);else anch.push([+r.dataset.m,p.top-v.top+p.height/2])});
   let m=-1;anch=anch.filter(a=>a[0]>=m&&(m=a[0],true))}
 const yOf=m=>{for(let i=1;i<anch.length;i++)if(m<=anch[i][0]){const[a,b]=[anch[i-1],anch[i]];if(m<a[0])return null;return a[1]+(b[0]===a[0]?0:(m-a[0])/(b[0]-a[0])*(b[1]-a[1]))}return null};
 const mOf=y=>{if(!anch.length)return 540;if(y<anch[0][1])return anch[0][0]-(anch[0][1]-y);for(let i=1;i<anch.length;i++)if(y<=anch[i][1]){const[a,b]=[anch[i-1],anch[i]];return a[0]+(b[1]===a[1]?0:(y-a[1])/(b[1]-a[1])*(b[0]-a[0]))}const l=anch[anch.length-1];return l[0]+(y-l[1])};
 function drawLine(){const l=$('#nl');l.hidden=true;if(S.view!=='day')return;anchors();if(S.date!==today()||!document.querySelector('#tl .row[data-k]'))return;const y=yOf(nowM());if(y!=null){l.hidden=false;l.style.top=y+'px'}}
-function weekH(){const w=weekStart(S.date),a=S.set.dayStart,b=S.set.dayEnd,T=today();return`<div class="week">${[...Array(7)].map((_,i)=>{const d=addD(w,i),L=day(d);return`<button data-a="open" data-v="${d}" class="${d===T?'td':''}" aria-label="Open ${D(d,{weekday:'long'})}"><span class="hd" style="display:block">${fd(L.reduce((s,t)=>s+(t.start!=null?t.dur:0),0)).replace(' min','m')}</span><span class="tr" style="display:block">${L.filter(t=>t.start!=null).map(t=>{const s=Math.max(0,(t.start-a)/(b-a)*100),q=t.dur/(b-a)*100;return`<div class="c${t.color||0}" style="top:${Math.min(97,s)}%;height:max(5px,${q}%);${t.done?'opacity:.5':''}">${q>3.5?ic(t.icon):''}</div>`}).join('')}</span></button>`}).join('')}</div><p class="hint" style="margin-top:8px">Planned time each day. Tap a day to open it.</p>`}
+function weekH(){const w=weekStart(S.date),a=S.set.dayStart,b=S.set.dayEnd,T=today();return`<div class="week">${[...Array(7)].map((_,i)=>{const d=addD(w,i),L=day(d);return`<button data-a="open" data-v="${d}" class="${d===T?'td':''}" aria-label="Open ${D(d,{weekday:'long'})}"><span class="hd" style="display:block">${fd(L.reduce((s,t)=>s+(t.start!=null?t.dur:0),0)).replace(' min','m')}</span><span class="tr" style="display:block">${L.filter(t=>t.start!=null).flatMap(t=>t.segs.map(g=>[t,g])).map(([t,g])=>{const s=Math.max(0,(g[0]-a)/(b-a)*100),q=(g[1]-g[0])/(b-a)*100;return`<div class="c${t.color||0}" style="top:${Math.min(97,s)}%;height:max(5px,${q}%);${t.done?'opacity:.5':''}">${q>3.5?ic(t.icon):''}</div>`}).join('')}</span></button>`}).join('')}</div><p class="hint" style="margin-top:8px">Planned time each day. Tap a day to open it.</p>`}
 function monthH(){const f=S.date.slice(0,8)+'01',s=weekStart(f),T=today(),m=S.date.slice(0,7);const mv=n=>{const d=pd(f);d.setMonth(d.getMonth()+n);return dk(d)};
   return`<div class="mh"><button class="ib" data-a="mgo" data-v="${mv(-1)}" aria-label="Month before">${ic('ChevronLeft')}</button>${D(f,{month:'long',year:'numeric'})}<button class="ib" data-a="mgo" data-v="${mv(1)}" aria-label="Month after">${ic('ChevronRight')}</button></div><div class="mo">${[...Array(7)].map((_,i)=>`<span>${D(addD(s,i),{weekday:'short'})}</span>`).join('')}${[...Array(42)].map((_,i)=>{const d=addD(s,i),L=day(d);return`<button data-a="open" data-v="${d}" class="${d.slice(0,7)!==m?'out':''} ${d===T?'td':''} ${d===S.date?'on':''}" aria-label="${D(d,{month:'long',day:'numeric'})}, ${pl(L.length,'task')}">${pd(d).getDate()}<span class="dots">${L.slice(0,4).map(t=>`<i class="c${t.color||0}"></i>`).join('')}</span></button>`}).join('')}</div>`}
 function inboxH(){const L=inbox();return`<form id="qf" data-form="quick" style="display:flex;gap:6px"><input id="qi" placeholder="Add anything, sort it later" aria-label="Add to inbox" autocomplete="off"><button class="bt pr" aria-label="Add">${ic('Plus')}</button></form>${L.length?`<ul class="ls">${L.map(t=>`<li class="c${t.color||0}"><span class="ic" data-drag="${t.id}">${ic(t.icon)}</span><button class="nm" data-a="edit" data-v="${t.id}"><b>${esc(t.title)}</b><small>${fd(t.dur)}</small>${dueH(t)}</button>${bt('slot','Schedule','','',t.id)}<button class="ck" data-a="check" data-v="${t.id}" aria-label="Mark ${esc(t.title)} done"><i>${ic('Check')}</i></button></li>`).join('')}</ul>`:'<p class="hint" style="padding:12px 0">Your inbox is empty. Tasks here have no date, so they never clutter your day.</p>'}<details><summary>Paste a list</summary><div><textarea id="pl" rows="4" placeholder="One task per line" aria-label="List to add"></textarea>${bt('paste','Add every line')}</div></details>`}
 /* ---------- sheets ---------- */
 let sheet=null;const dlg=()=>$('#dlg');
 function open(draw){const was=sheet;sheet=draw;paint(true);if(!dlg().open)dlg().showModal();if(!was)dlg().querySelector('.sb')?.scrollTo(0,0)}
-function paint(top){if(!sheet)return;const d=dlg(),o=d.querySelector('.sb'),y=o?o.scrollTop:0,f=document.activeElement,k=f&&d.contains(f)?(f.id?'#'+f.id:f.dataset.a?`[data-a="${f.dataset.a}"][data-v="${CSS.escape(f.dataset.v||'')}"]`:null):null,op=[...d.querySelectorAll('details')].map(x=>x.open);
+/* While someone is typing, or mid-tap, hold the redraw so no keystroke, picker or tap is lost. */
+let needPaint=false,ptr=false;
+const inField=()=>{const a=document.activeElement;return !!a&&dlg().contains(a)&&/^(INPUT|TEXTAREA)$/.test(a.tagName)&&a.type!=='file'};
+const flush=()=>{if(needPaint&&sheet&&!ptr&&!inField())paint()},softPaint=()=>{needPaint=true;setTimeout(flush,90)};
+for(const e of['pointerup','pointercancel'])addEventListener(e,()=>{ptr=false;setTimeout(flush,90)},true);
+addEventListener('pointerdown',()=>{ptr=true},true);document.addEventListener('focusout',()=>setTimeout(flush,90));
+function paint(top){needPaint=false;if(!sheet)return;const d=dlg(),o=d.querySelector('.sb'),y=o?o.scrollTop:0,f=document.activeElement,k=f&&d.contains(f)?(f.id?'#'+f.id:f.dataset.a?`[data-a="${f.dataset.a}"][data-v="${CSS.escape(f.dataset.v||'')}"]`:null):null,op=[...d.querySelectorAll('details')].map(x=>x.open);
   const{h,b,f:ft}=sheet(),ts=$('#toast');d.innerHTML=`<div class="sh"><h2>${h}</h2><button class="ib" data-a="close" aria-label="Close">${ic('X')}</button></div><div class="sb">${b}</div>${ft?`<div class="sf">${ft}</div>`:''}`;if(ts)(dlg().open?d:document.body).append(ts);
   if(!top){d.querySelector('.sb').scrollTop=y;d.querySelectorAll('details').forEach((x,i)=>{if(op[i])x.open=true});if(k){try{d.querySelector(k)?.focus({preventScroll:true})}catch(e){}}}}
 const close=()=>{document.body.append($('#toast'));if(dlg().open)dlg().close();sheet=null};
 /* first free slot from now on, and before the deadline if there is one */
-function findFree(t,from){const T=today(),a=from||T,end=t.due&&t.due>=a?Math.min(60,diffD(a,t.due)):13;for(let i=0;i<=end;i++){const d=addD(a,i),g=findGap(timed(d).filter(x=>x.key!==t.key&&x.id!==t.id),t.dur,d===T?nowM():S.set.dayStart,cap(t,d));if(g!=null)return{date:d,start:g}}return null}
+function findFree(t,from){const T=today(),a=from||T,end=t.due&&t.due>=a&&!passed(t)?Math.min(60,diffD(a,t.due)):13;for(let i=0;i<=end;i++){const d=addD(a,i),g=findGap(timed(d).filter(x=>x.key!==t.key&&x.id!==t.id),t.dur,d===T?nowM():S.set.dayStart,cap(t,d));if(g!=null)return{date:d,start:g}}return null}
 /* ---------- editor ---------- */
 let E=null;
 const GUESS=[[/gym|workout|lift|exercise/,'Dumbbell',5],[/run|jog|walk|hike/,'Footprints',3],[/read|book|chapter/,'BookOpen',7],[/email|mail/,'Mail',1],[/call|phone/,'Phone',2],[/lunch|dinner|eat|cook|meal/,'Utensils',4],[/breakfast|coffee|tea/,'Coffee',4],[/shop|grocer/,'ShoppingCart',6],[/class|teach|lecture|study/,'GraduationCap',0],[/meet|standup|sync/,'Users',8],[/writ|draft|essay|paper|edit/,'PenLine',0],[/clean|tidy|laundry/,'Sparkles',2],[/drive|commute/,'Car',8],[/bus|train/,'TrainFront',8],[/dog|vet/,'Dog',4],[/doctor|dentist|appointment/,'Stethoscope',5],[/pay|bill|budget/,'Wallet',3],[/sleep|nap|rest/,'Bed',7],[/shower|bath/,'Bath',1],[/music|sing|practice/,'Music',6],[/garden|plant/,'Leaf',3],[/code|program/,'Code',0],[/grade|grading/,'ClipboardCheck',5]];
 const guess=t=>{const g=GUESS.find(g=>new RegExp('\\b('+g[0].source+')','i').test(t));return g?{icon:g[1],color:g[2]}:null};
 const blank=o=>({id:uid(),title:'',icon:'Circle',color:0,date:S.date,start:null,dur:S.set.dur,subs:[],notes:'',energy:0,done:false,at:Date.now(),alerts:[...S.set.alerts],...o});
 function newTask(at){const d=S.date,T=today();let s=at!=null&&at!==''?+at:null;if(s!=null&&d===T&&s<nowM())s=Math.max(s,Math.ceil(nowM()/5)*5);if(s==null)s=findGap(timed(d),S.set.dur,d===T?nowM():S.set.dayStart,S.set.dayEnd)??Math.min(1410,Math.ceil(nowM()/5)*5);E={t:{...blank({start:s}),key:null},isNew:true,auto:true};open(editH);setTimeout(()=>$('#e-title')?.focus(),60)}
-function edit(key){const t=get(key);if(!t)return;E={t:copy(t),isNew:false,key};open(editH)}
+function edit(key){const t=get(key);if(!t)return;E={t:copy(t),isNew:false,key};delete E.t.end;delete E.t.segs;open(editH)}
 const past=title=>{const q=title.trim().toLowerCase();return q?all().filter(t=>!t.kind&&t.title.toLowerCase()===q):[]};
-function parsedH(){const r=E.isNew&&parseText(E.t.title,today(),nowM());if(!r||!r.found)return'';return`<button class="bt y" style="width:100%" data-a="useparse">Use: ${esc(r.title)}${r.date?', '+dname(r.date):''}${r.start!=null?', '+fm(r.start):''}${r.dur?', '+fd(r.dur):''}${r.due?', due '+dl(r.due)+(r.dueT!=null?' '+fm(r.dueT):''):''}${r.repeat?', '+REP(r.repeat).toLowerCase():''}</button>`}
+function parsedH(){const r=E.isNew&&parseText(E.t.title,today(),nowM());if(!r||!r.found)return'';return`<button class="bt y" style="width:100%" data-a="useparse">Use: ${esc(r.title)}${r.date?', '+dname(r.date):''}${r.start!=null?', '+fm(r.start):''}${r.dur?', '+fd(r.dur):''}${r.due?', due '+dl(r.due)+(r.dueT!=null?' '+fmE(r.dueT):''):''}${r.repeat?', '+REP(r.repeat).toLowerCase():''}</button>`}
 function histH(){const q=E.t.title.trim().toLowerCase();if(!q)return'';const L=[];all().forEach(t=>{if(t.kind||t.id===E.t.id||t.title.toLowerCase()!==q)return;if(t.repeat)Object.values(t.ov||{}).forEach(o=>o.done&&L.push(o.dur||t.dur));else if(t.done)L.push(t.dur)});return L.length>1?`<p class="hint">You’ve usually spent ${fd(L.reduce((a,b)=>a+b)/L.length)} on this.</p>`:''}
 function streak(t){const s=S.tasks.get(t.sid);if(!s)return 0;let n=0,d=today();for(let i=0;i<400;i++,d=addD(d,-1)){if(d<s.date)break;if(!occurs(s,d))continue;const o=s.ov&&s.ov[d]||{};if(o.skip)continue;if(o.done??s.done)n++;else if(i)break}return n}
 function editH(){const t=E.t,mode=!t.date?'inbox':t.start==null?'all':'time',r=t.repeat;const al=t.alerts||[];
@@ -411,10 +442,10 @@ function editH(){const t=E.t,mode=!t.date?'inbox':t.start==null?'all':'time',r=t
   <div class="ch sw">${CN.map((n,i)=>`<button class="c${i} ${i===t.color?'on':''}" data-a="color" data-v="${i}" aria-label="${n}" aria-pressed="${i===t.color}" style="border-radius:12px;display:grid;place-items:center"><i></i></button>`).join('')}</div>
   ${seg('mode',[['time','At a time'],['all','All day'],['inbox','Inbox']],mode)}
   ${mode!=='inbox'?`<div class="two"><div class="f"><label for="e-date">Date</label><input type="date" id="e-date" data-f="date" value="${esc(t.date)}"></div>${mode==='time'?`<div class="f"><label for="e-start">Starts</label><input type="time" id="e-start" data-f="start" value="${tv(t.start)}"></div>`:''}</div>`:''}
-  ${mode!=='all'?`<div class="f"><span class="lb">How long? <span id="e-end">${mode==='time'?'Ends '+fm(t.start+t.dur):''}</span></span><div class="ch">${[15,30,45,60,90,120].map(n=>`<button data-a="dur" data-v="${n}" class="${n===t.dur?'on':''}" aria-label="${fd(n)}">${n<60?n:n/60+'h'}</button>`).join('')}<input type="number" id="e-dur" data-f="dur" value="${t.dur}" min="1" max="1440" inputmode="numeric" aria-label="Minutes" style="width:64px"></div></div>`:''}
-  <div class="f"><span class="lb">${r?'Finish by, each time (optional)':'Deadline (optional)'}</span><div class="dl ${r?'one':''}">${r?'':`<input type="date" id="e-due" data-f="due" value="${esc(t.due||'')}" aria-label="Deadline date">`}<input type="time" id="e-duet" data-f="duet" value="${t.dueT!=null?tv(t.dueT):''}" aria-label="Deadline time">${t.due||t.dueT!=null?`<button class="ib" data-a="duerm" aria-label="Remove deadline">${ic('X')}</button>`:''}</div>${t.due||t.dueT!=null?dueH(t)||'':''}</div>
+  ${mode!=='all'?`<div class="f"><span class="lb">How long? <span id="e-end">${mode==='time'?endTxt(t):''}</span></span><div class="ch">${[15,30,45,60,90,120].map(n=>`<button data-a="dur" data-v="${n}" class="${n===t.dur?'on':''}" aria-label="${fd(n)}">${n<60?n:n/60+'h'}</button>`).join('')}</div><div class="hm"><span>Or enter</span><input type="number" id="e-hr" data-f="dur" value="${~~(t.dur/60)}" min="0" max="24" step="any" inputmode="decimal" aria-label="Hours"><label for="e-hr">hours</label><input type="number" id="e-dur" data-f="dur" value="${t.dur%60}" min="0" max="1440" inputmode="numeric" aria-label="Minutes"><label for="e-dur">min</label></div></div>`:''}
+  <div class="f"><span class="lb">${r?'Finish by, each time (optional)':'Deadline (optional)'}</span><div class="dl ${r?'one':''}">${r?'':`<input type="date" id="e-due" data-f="due" value="${esc(t.due||'')}" aria-label="Deadline date">`}<input type="time" id="e-duet" data-f="duet" value="${t.dueT!=null?tv(t.dueT):''}" aria-label="Deadline time">${t.due||t.dueT!=null?`<button class="ib" data-a="duerm" aria-label="Remove deadline">${ic('X')}</button>`:''}</div>${t.due||t.dueT!=null?dueH(t)||'':''}${t.dueT!=null&&endT(t.dueT)===1440?`<p class="hint">Midnight means the end of ${t.due&&!r?dl(t.due):'that day'}, right after 11:59 pm.</p>`:''}</div>
   <div id="e-h">${histH()}</div>
-  ${mode==='time'?tog('fixed','Fixed time: other tasks move around it',t.fixed):''}
+  ${mode==='time'?tog('fixed','Fixed time: other tasks move around it',t.fixed)+(t.fixed?'':tog('whole','Do it in one go: don’t pause for fixed tasks',t.whole)):''}
   <div class="f"><span class="lb">Subtasks</span><div>${(t.subs||[]).map((s,i)=>`<div class="su"><button class="ck ${s.d?'on':''}" data-a="subck" data-v="${i}" aria-label="Toggle subtask"><i>${ic('Check')}</i></button><input id="sub${i}" data-f="sub" data-i="${i}" value="${esc(s.t)}" aria-label="Subtask ${i+1}"><button class="ib" data-a="subrm" data-v="${i}" aria-label="Remove subtask">${ic('X')}</button></div>`).join('')}</div><div style="display:flex;gap:6px;flex-wrap:wrap">${bt('subadd','Add subtask','','Plus')}${''}</div></div>
   <div class="f"><label for="e-notes">Notes</label><textarea id="e-notes" data-f="notes" rows="2">${esc(t.notes)}</textarea></div>
   <details><summary>Repeat, reminders, energy</summary><div>
@@ -424,6 +455,7 @@ function editH(){const t=E.t,mode=!t.date?'inbox':t.start==null?'all':'time',r=t
   <div class="f"><span class="lb">How tiring is it? Adds to the day’s energy total.</span>${chips('en',[[0,'Not rated'],[1,'Low +1'],[2,'Medium +2'],[3,'High +3'],[-1,'Recharges me −1']],t.energy||0)}</div></div></details>
   ${E.isNew?'':`<div style="display:flex;gap:8px;flex-wrap:wrap">${bt('dup','Duplicate','','Copy')}${bt('tmrw','Move to tomorrow','','CalendarArrowUp')}${bt('del','Delete','rd','Trash2')}</div>`}`,
   f:bt('save',E.isNew?'Add task':'Save','pr')}}
+const durOn=()=>document.querySelectorAll('dialog [data-a=dur]').forEach(b=>b.classList.toggle('on',+b.dataset.v===E.t.dur));
 const iconsH=()=>{const q=(E.iq||'').toLowerCase();return Object.keys(ICONS).filter(n=>!q||n.toLowerCase().includes(q)||(TAGS[n]||'').includes(q)).map(n=>`<button data-a="icon" data-v="${n}" aria-label="${n}" class="${n===E.t.icon?'on':''}">${ic(n)}</button>`).join('')||'<p class="hint">No icon matches that.</p>'};
 function saveEdit(scope){const t=E.t;t.title=t.title.trim()||'Untitled';t.subs=(t.subs||[]).filter(s=>s.t.trim());t.dur=Math.max(1,Math.min(1440,+t.dur||30));if(E.tz&&t.date&&t.start!=null){t.tzNote=fm(t.start)+' in '+E.tz.split('/').pop().replace(/_/g,' ');t.tz=E.tz;Object.assign(t,zoneToLocal(t.date,t.start,E.tz))}
   if(t.repeat&&t.date&&t.repeat.freq==='weekly'&&!t.repeat.days)t.repeat.days=[pd(t.date).getDay()];if(!t.date)delete t.repeat;
@@ -437,25 +469,26 @@ function saveEdit(scope){const t=E.t;t.title=t.title.trim()||'Untitled';t.subs=(
 function delTask(scope){const key=E.key;if(key.includes('@')&&!scope){const d=key.split('@')[1];open(()=>({h:'Delete which ones?',b:`${bt('dscope','Only '+dl(d),'','','one')}${bt('dscope','This one and later ones','','','later')}${bt('dscope','All of them','rd','','all')}`}));return}
   const b=new Batch,[id,d]=key.split('@');if(!d||scope==='one')b.del(key);else if(scope==='all'||d===S.tasks.get(id).date)b.m.set(id,null);else{const s=copy(S.tasks.get(id));s.repeat.until=addD(d,-1);b.put(s)}close();commit(b,'Deleted')}
 function check(key){const t=get(key);if(!t)return;const b=new Batch,n=nowM();b.patch(key,{done:!t.done,...(!t.date&&!t.done?{doneAt:today()}:{})});if(t.done){commit(b);return}
-  const ex=[];let m='Done';if(t.date===today()&&t.start!=null){const e=t.start+t.dur,nx=timed(t.date).some(x=>!x.done&&x.key!==key&&x.start>=e);if(n>t.start&&e-n>=5){m=`Done ${fd(e-n)} early`;ex.push(['Use that time',()=>adjust(key,'early')])}else if(n-e>=5&&n-e<180&&nx){m=`Done. Did it run until ${fm(n)}?`;ex.push(['Yes, adjust',()=>adjust(key,'late')])}}
+  const ex=[];let m='Done';if(t.date===today()&&t.start!=null){const e=endOf(t),nx=timed(t.date).some(x=>!x.done&&x.key!==key&&x.start>=e);if(n>t.start&&e-n>=5){m=`Done ${fd(e-n)} early`;ex.push(['Use that time',()=>adjust(key,'early')])}else if(n-e>=5&&n-e<180&&nx){m=`Done. Did it run until ${fm(n)}?`;ex.push(['Yes, adjust',()=>adjust(key,'late')])}}
   commit(b,m,ex)}
 /* ---------- reallocation ---------- */
 let A=null;
-function adjust(key,mode='more'){const t=get(key);if(!t||t.start==null)return;const T=today(),n=nowM(),e=t.start+t.dur;if(t.date!==T&&mode!=='more')mode='more';
+function adjust(key,mode='more'){const t=get(key);if(!t||t.start==null)return;const T=today(),n=nowM(),e=endOf(t);if(t.date!==T&&mode!=='more')mode='more';
   A={lateOf:{},key,mode,n:15,locks:{},man:{},end:mode==='early'?Math.max(t.start+1,Math.min(n,e-1)):Math.max(e+1,n),how:mode==='early'?'pull':S.set.how};calc();{const good=h=>subt(h)!==null&&!A.lateOf[h];A.lateOf={};A.ok.forEach(h=>subt(h));if(!A.ok.includes(A.how)||!good(A.how))A.how=A.ok.find(good)||(A.ok.includes(A.how)?A.how:A.ok[0]);calc()}open(adjH)}
 /* switch to a choice that keeps every deadline, if there is one */
 function repick(){calc();if(!A.p.late.length&&subt(A.how)!==null)return;const h=A.ok.find(h=>subt(h)!==null&&!A.lateOf[h]);if(h)A.how=h;calc()}
-function calc(){const t=get(A.key),T=today(),n=nowM(),list=day(t.date),e=t.start+t.dur,isT=t.date===T,past=t.date<T;let base=e,ins=false;
+function calc(){const t=get(A.key),T=today(),n=nowM(),list=day(t.date),fx=t.fixed?[]:fixedIn(list),W=(s,d)=>wrap(s,d,fx,t.whole).e,e=endOf(t),isT=t.date===T,past=t.date<T;let base=e,ins=false;
   if(A.mode==='more'&&isT&&n>e&&!t.done){base=n;ins=n-e>Math.max(60,t.dur)||list.some(x=>x.done&&x.start>=e&&x.start<n)}
   const title=/, continued$/.test(t.title)?t.title:t.title+', continued',left=(t.subs||[]).filter(s=>!s.d);A.t=t;A.ins=ins;A.extra=null;A.past=past;
-  const split=['gap','tomorrow','inbox'].includes(A.how),tsk=ins?{...t,key:'~',start:n,dur:0}:t;let ne=A.mode==='more'?base+(split?0:A.n):A.end;if(split&&ins)ne=n;
+  const split=['gap','tomorrow','inbox'].includes(A.how),n0=ins?place({start:-1,dur:0,whole:t.whole},n,A.n,fx).s:n,tsk=ins?{...t,key:'~',start:n0,dur:0,end:n0,segs:[]}:t;
+  let work=A.mode==='more'?(ins?0:base===e?t.dur:workUntil(t.start,n,fx,t.whole))+(split?0:A.n):Math.max(1,workUntil(t.start,A.end,fx,t.whole)),ne=A.mode==='more'?W(tsk.start,work):A.end;A.work=work;
   const how=split?'push':A.how==='fill'||A.how==='free'?'free':A.how;
   A.p=past?{rows:[],changed:[],late:[],bumped:[],over:0}:plan({list:list.filter(x=>x.key!==A.key),task:tsk,newEnd:ne,how,locks:A.locks,man:A.man,dayEnd:S.set.dayEnd});A.newEnd=ne;A.task=tsk;
-  const after=[...A.p.rows.map(r=>({start:r.s,dur:r.d})),...list.filter(x=>x.start!=null&&x.key!==A.key&&!A.p.rows.some(r=>r.x.key===x.key)),{start:tsk.start,dur:Math.max(0,ne-tsk.start)}];
+  const after=[...A.p.rows.map(r=>({start:r.s,segs:r.segs})),...list.filter(x=>x.start!=null&&x.key!==A.key&&!A.p.rows.some(r=>r.x.key===x.key)),{start:tsk.start,segs:wrap(tsk.start,work,fx,t.whole).segs}];
   const gd=past?T:t.date,gp=findGap(past?timed(T):after,A.n,past||isT?Math.max(n,past?0:ne):ne,cap(t,gd)),td=addD(past?T:t.date,1),tp=findGap(timed(td),A.n,S.set.dayStart,cap(t,td));A.gap=gp;A.tp=tp;
   const mk=(d,s)=>blank({title,icon:t.icon,color:t.color,energy:t.energy||0,notes:t.notes||'',...(t.due?{due:t.due,...(t.dueT!=null?{dueT:t.dueT}:{})}:{}),subs:copy(left),date:d,start:s,dur:A.n,alerts:t.alerts||[]});
   if(A.how==='gap'&&gp!=null)A.extra=mk(gd,gp);if(A.how==='tomorrow'&&tp!=null)A.extra=mk(td,tp);if(A.how==='inbox')A.extra=mk(null,null);
-  A.free=A.mode==='early'?e-A.end:0;A.fits=inbox().filter(x=>x.dur<=A.free);
+  A.free=A.mode==='early'?t.dur-work:0;A.fits=inbox().filter(x=>x.dur<=A.free);
   A.ok=A.mode==='early'?['pull','grow','fill','free']:A.mode==='late'?['push','next','share']:past?['gap','tomorrow','inbox']:['push','next','share','gap','tomorrow','inbox']}
 function subt(h){const k=A.how,n=A.p;const test=x=>{const s=A.how;A.how=x;const o={locks:A.locks,man:A.man};A.man={};calc();const p=A.p,g=A.gap,tp=A.tp;A.how=s;A.man=o.man;calc();return{p,g,tp}};
   const r=test(h),c=r.p.changed;A.lateOf[h]=r.p.late.length;if(r.p.late.length&&!(h==='gap'&&r.g==null||h==='tomorrow'&&r.tp==null))return r.p.late[0].x.title+' would miss its deadline';if(h==='push')return c.length?pl(c.length,'task')+(c.length>1?' move':' moves'):'Nothing else moves';
@@ -463,49 +496,50 @@ function subt(h){const k=A.how,n=A.p;const test=x=>{const s=A.how;A.how=x;const 
   if(h==='gap')return r.g!=null?'At '+fm(r.g):null;if(h==='tomorrow')return r.tp!=null?'At '+fm(r.tp):null;if(h==='inbox')return'Schedule it whenever';
   if(h==='pull')return c.length?pl(c.length,'task')+(c.length>1?' move':' moves')+' up':'Nothing can move up';if(h==='grow')return c.length?c[0].x.title+` gets ${fd(c[0].d-c[0].x.dur)}`:null;
   if(h==='fill')return A.fits.length?pl(A.fits.length,'task')+(A.fits.length===1?' fits':' fit'):null;return fd(A.free)+' open'}
-function adjH(){const t=A.t,p=A.p,isT=t.date===today();const ch=p.rows.filter(r=>!r.x.fixed).sort((a,b)=>a.s-b.s).slice(0,12);
+function adjH(){A.shown=A.how;const t=A.t,p=A.p,isT=t.date===today();const ch=p.rows.filter(r=>!r.x.fixed).sort((a,b)=>a.s-b.s).slice(0,12);
   return{h:esc(t.title),b:`${isT?seg('amode',[['more','More time'],['late','It ran over'],['early','Finished early']],A.mode):''}
   ${A.mode==='more'?`<div class="f"><span class="lb">How much more?</span><div class="ch">${[5,10,15,30,45,60].map(n=>`<button data-a="amt" data-v="${n}" class="${n===A.n?'on':''}" aria-pressed="${n===A.n}">${n<60?n:'1h'}</button>`).join('')}<input type="number" id="a-n" data-f="an" value="${A.n}" min="1" max="600" inputmode="numeric" aria-label="Minutes needed" style="width:64px"></div></div>`
-  :`<div class="f"><label for="a-e">Finished at</label><div style="display:flex;gap:6px;align-items:center"><input type="time" id="a-e" data-f="aend" value="${tv(A.end)}" style="flex:1"><button class="bt" data-a="abump" data-v="-5" aria-label="5 minutes earlier">−5</button><button class="bt" data-a="abump" data-v="5" aria-label="5 minutes later">+5</button></div><p class="hint">${A.mode==='late'?fd(A.newEnd-t.start-t.dur)+' longer than planned':fd(A.free)+' to use'}</p></div>`}
-  <div class="f"><span class="lb">${A.mode==='early'?'What should happen with that time?':'Where should the time come from?'}</span>${howH(A.ok,A.how,subt,t.due&&A.mode==='more'?'No room before its deadline':undefined)}</div>${dueS(t)?`<p class="hint">${esc(t.title)}: ${dueS(t).replace(/^./,c=>c.toLowerCase())}.</p>`:''}
+  :`<div class="f"><label for="a-e">Finished at</label><div style="display:flex;gap:6px;align-items:center"><input type="time" id="a-e" data-f="aend" value="${tv(A.end)}" style="flex:1"><button class="bt" data-a="abump" data-v="-5" aria-label="5 minutes earlier">−5</button><button class="bt" data-a="abump" data-v="5" aria-label="5 minutes later">+5</button></div><p class="hint">${A.mode==='late'?fd(Math.max(0,A.work-t.dur))+' longer than planned':fd(A.free)+' to use'}</p></div>`}
+  <div class="f"><span class="lb">${A.mode==='early'?'What should happen with that time?':'Where should the time come from?'}</span>${howH(A.ok,A.how,subt,t.due&&!passed(t)&&A.mode==='more'?'No room before its deadline':undefined)}</div>${dueS(t)?`<p class="hint">${esc(t.title)}: ${dueS(t).replace(/^./,c=>c.toLowerCase())}.</p>`:''}
   ${A.how==='fill'?`<div class="ch">${A.fits.map(x=>`<button data-a="fillp" data-v="${x.id}" class="${A.fill===x.id?'on':''}">${esc(x.title)}, ${fd(x.dur)}</button>`).join('')}</div>`:''}
-  ${lateH(p.late)}${bumpH(p.bumped)}${p.hit?`<p class="wn">This runs into ${esc(p.hit.title)} at ${fm(p.hit.start)}, which is ${p.hit.fixed?'fixed':'locked'}.</p>`:''}${p.over?`<p class="wn">Your day would run ${fd(p.over)} past wind-down.</p>`:''}
+  ${lateH(p.late)}${bumpH(p.bumped)}${p.hit?`<p class="wn">This runs into ${esc(p.hit.title)} at ${fm(p.hit.start)}, which is ${p.hit.fixed?'fixed. Turn off “Do it in one go” to let it pause':'locked'}.</p>`:''}${p.over?`<p class="wn">Your day would run ${fd(p.over)} past wind-down.</p>`:''}
   ${A.extra?`<p class="hint">${esc(A.extra.title)}: ${A.extra.date?dname(A.extra.date)+' at '+fm(A.extra.start):'in your inbox'}, ${fd(A.extra.dur)}${A.extra.subs.length?', with '+pl(A.extra.subs.length,'unfinished subtask'):''}.</p>`:''}
+  ${!A.past&&!t.whole&&A.work&&['more','late'].includes(A.mode)?(w=>w.segs.length>1?`<p class="hint">${ic('Pause')} ${esc(t.title)} pauses for ${(b=>b.length===1?esc(b[0].title):pl(b.length,'fixed task'))(p.fixed.filter(f=>f.start>=A.task.start&&f.start<w.e))} and picks up again at ${fm(w.segs[w.segs.length-1][0])}.</p>`:'')(wrap(A.task.start,A.work,p.fixed)):''}
   ${A.past?'':tracks(A)}
-  ${ch.length&&!A.past?`<div class="f"><span class="lb">Fine-tune. Lock a task to keep it where it is.</span><ul class="av">${ch.map(r=>{const k=esc(r.x.key),l=A.locks[r.x.key];return`<li><span>${esc(r.x.title)}<small>${r.s!==r.x.start?fm(r.x.start)+' to '+fm(r.s):'Stays at '+fm(r.s)}</small></span><span class="st"><button data-a="man" data-v="${k}|-5" aria-label="Shorten ${esc(r.x.title)}" ${l?'disabled style="opacity:.3"':''}>${ic('Minus')}</button><span>${r.d}m</span><button data-a="man" data-v="${k}|5" aria-label="Lengthen ${esc(r.x.title)}" ${l?'disabled style="opacity:.3"':''}>${ic('Plus')}</button><button data-a="lock" data-v="${k}" aria-pressed="${!!l}" aria-label="Lock ${esc(r.x.title)}" style="color:${l?'var(--act)':'var(--mute)'}">${ic(l?'Lock':'LockOpen')}</button></span></li>`}).join('')}</ul></div>`:''}`,
-  f:p.late.length?bt('apply','Miss the deadline and apply','rd'):bt('apply','Apply','pr')}}
-function applyAdj(){const{t,p,extra}=A,b=new Batch,key=A.key;if(subt(A.how)===null){toast('That option isn’t possible here');return}
-  if(A.mode==='more'){if(extra){const f={done:true,subs:(t.subs||[]).filter(s=>s.d)};if(!A.ins&&A.newEnd>t.start+t.dur)f.dur=A.newEnd-t.start;b.patch(key,f);b.put(extra)}
-    else if(A.ins){b.patch(key,{done:true});b.put(blank({title:/, continued$/.test(t.title)?t.title:t.title+', continued',icon:t.icon,color:t.color,energy:t.energy||0,subs:copy((t.subs||[]).filter(s=>!s.d)),notes:t.notes||'',...(t.due?{due:t.due,...(t.dueT!=null?{dueT:t.dueT}:{})}:{}),date:t.date,start:A.task.start,dur:A.newEnd-A.task.start}))}
-    else b.patch(key,{dur:A.newEnd-t.start,done:false})}
-  else b.patch(key,{dur:Math.max(1,A.newEnd-t.start),done:true});
+  ${ch.length&&!A.past?`<div class="f"><span class="lb">Fine-tune. Lock a task to keep it where it is.</span><ul class="av">${ch.map(r=>{const k=esc(r.x.key),l=A.locks[r.x.key];return`<li><span>${esc(r.x.title)}<small>${r.s!==r.x.start?fm(r.x.start)+' to '+fm(r.s):'Stays at '+fm(r.s)}${r.segs.length>1?`, pausing at ${fm(r.segs[0][1])}`:''}</small></span><span class="st"><button data-a="man" data-v="${k}|-5" aria-label="Shorten ${esc(r.x.title)}" ${l?'disabled style="opacity:.3"':''}>${ic('Minus')}</button><span>${r.d}m</span><button data-a="man" data-v="${k}|5" aria-label="Lengthen ${esc(r.x.title)}" ${l?'disabled style="opacity:.3"':''}>${ic('Plus')}</button><button data-a="lock" data-v="${k}" aria-pressed="${!!l}" aria-label="Lock ${esc(r.x.title)}" style="color:${l?'var(--act)':'var(--mute)'}">${ic(l?'Lock':'LockOpen')}</button></span></li>`}).join('')}</ul></div>`:''}`,
+  f:p.late.length?bt('apply','Miss the deadline and apply','rd','','late'):bt('apply','Apply','pr')}}
+function applyAdj(ok){if(A.shown!==A.how){paint();toast('Switched to a choice that works. Check it, then apply.');return}if(A.p.late.length&&ok!=='late'){paint();toast('That would miss a deadline. Check it first.');return}const{t,p,extra}=A,b=new Batch,key=A.key;if(subt(A.how)===null){toast('That option isn’t possible here');return}
+  if(A.mode==='more'){if(extra){const f={done:true,subs:(t.subs||[]).filter(s=>s.d)};if(!A.ins&&A.work>t.dur)f.dur=A.work;b.patch(key,f);b.put(extra)}
+    else if(A.ins){b.patch(key,{done:true});b.put(blank({title:/, continued$/.test(t.title)?t.title:t.title+', continued',icon:t.icon,color:t.color,energy:t.energy||0,subs:copy((t.subs||[]).filter(s=>!s.d)),notes:t.notes||'',...(t.due?{due:t.due,...(t.dueT!=null?{dueT:t.dueT}:{})}:{}),date:t.date,start:A.task.start,dur:A.work}))}
+    else b.patch(key,{dur:A.work,done:false})}
+  else b.patch(key,{dur:Math.max(1,A.work),done:true});
   p.changed.forEach(r=>b.patch(r.x.key,{start:r.s,dur:r.d}));
   if(A.how==='fill'){const f=A.fits.find(x=>x.id===A.fill)||A.fits[0];if(f)b.patch(f.id,{date:t.date,start:A.end})}
   if(['push','next','share'].includes(A.how)&&S.set.how!==A.how)saveSet({how:A.how});close();commit(b,p.changed.length?pl(p.changed.length,'other task')+' adjusted':'Time adjusted')}
 /* ---------- shift the rest of the day ---------- */
 let H=null;
-function shiftH(){const d=S.date,isT=d===today(),n=isT?nowM():0,L=timed(d);let r;const fl=isT?Math.max(n,...L.filter(x=>!x.done&&x.start<=n).map(x=>x.start+x.dur)):0;
-  if(H.mode==='by'){const mv=L.filter(x=>!x.done&&!x.fixed&&(!isT||x.start>n));const still=L.filter(x=>!x.done&&x.fixed);let c=H.n<0?fl:0;r={rows:mv.map(x=>{let s=Math.max(x.start+H.n,c);for(const q of still)if(s<q.start+q.dur&&s+x.dur>q.start&&!(x.start<q.start+q.dur&&x.start+x.dur>q.start))s=H.n>0?q.start+q.dur:x.start;c=s+x.dur;return{x,s,d:x.dur}})};{const q=honor(r.rows,still.filter(x=>x.start+x.dur>n),fl);r={rows:q.rows,bumped:q.bumped,late:lateRows(q.rows)}}r.changed=r.rows.filter(q=>q.s!==q.x.start);const e=Math.max(0,...r.rows.map(q=>q.s+q.d));r.over=Math.max(0,e-S.set.dayEnd)}
+function shiftH(){const d=S.date,isT=d===today(),n=isT?nowM():0,L=timed(d);let r;const fl=isT?Math.max(n,...L.filter(x=>!x.done&&x.start<=n).map(endOf)):0;
+  if(H.mode==='by'){const mv=L.filter(x=>!x.done&&!x.fixed&&(!isT||x.start>n));const fx=fixedIn(L);let c=H.n<0?fl:0;const rows=mv.map(x=>{let s=Math.max(x.start+H.n,c);if(H.n<0)for(const f of fx)if(endOf(f)<=x.start)s=Math.max(s,endOf(f));const q=place(x,s,x.dur,fx);c=q.e;return q});const q=honor(rows,fx,[],fl);r={rows:q.rows,bumped:q.bumped,late:lateRows(q.rows)};r.changed=r.rows.filter(q=>q.s!==q.x.start);const e=Math.max(0,...r.rows.map(q=>q.e));r.over=Math.max(0,e-S.set.dayEnd)}
   else r=catchUp({list:L,now:isT?n:S.set.dayStart,dayEnd:S.set.dayEnd,squeeze:H.mode==='fit'});H.r=r;
   return{h:'Shift '+(isT?'the rest of today':dname(d)),b:`${seg('hm',[['by','Move it all'],['go','Restart from now'],['fit','Fit what’s left']],H.mode)}
   <p class="hint">${H.mode==='by'?'Moves every task that hasn’t started by the same amount. Fixed tasks stay put.':H.mode==='go'?'Lines up unfinished tasks from now, at full length.':'Lines up unfinished tasks from now, and shortens them if they won’t fit before wind-down.'}</p>
   ${H.mode==='by'?chips('hn',[[-30,'−30'],[-15,'−15'],[5,'+5'],[10,'+10'],[15,'+15'],[30,'+30'],[60,'+1h']],H.n):''}
   ${lateH(r.late)}${bumpH(r.bumped)}${r.over?`<p class="wn">Your day would run ${fd(r.over)} past wind-down.</p>`:''}
-  ${r.rows.length?`<ul class="av">${r.rows.map(q=>`<li><span>${esc(q.x.title)}<small>${fm(q.x.start)} to ${fm(q.s)}</small></span><span>${fd(q.d)}</span></li>`).join('')}</ul>`:'<p>There’s nothing left to move on this day.</p>'}`,f:`<button class="bt ${r.late.length?'rd':'pr'}" style="flex:1" data-a="happly" ${r.changed.length?'':'disabled'}>${r.late.length?'Miss the deadline and move ':'Move '}${pl(r.changed.length,'task')}</button>`}}
+  ${r.rows.length?`<ul class="av">${r.rows.map(q=>`<li><span>${esc(q.x.title)}<small>${fm(q.x.start)} to ${fm(q.s)}${q.segs.length>1?`, pausing at ${fm(q.segs[0][1])}`:''}</small></span><span>${fd(q.d)}</span></li>`).join('')}</ul>`:'<p>There’s nothing left to move on this day.</p>'}`,f:`<button class="bt ${r.late.length?'rd':'pr'}" style="flex:1" data-a="happly" ${r.changed.length?'':'disabled'}>${r.late.length?'Miss the deadline and move ':'Move '}${pl(r.changed.length,'task')}</button>`}}
 /* ---------- replan ---------- */
 let R=null;
 function replanH(){const t=get(R.q[R.i]);if(!t)return{h:'All caught up',b:`<p>${R.q.length?'Every unfinished task has a place.':'You have no unfinished tasks to sort out.'}</p>`,f:bt('close','Back to my day','pr')};
   const T=today(),no=d=>cap(t,d)<S.set.dayEnd?'No room before its deadline':'No gap long enough',g=findGap(timed(T),t.dur,nowM(),cap(t,T)),m=findGap(timed(addD(T,1)),t.dur,S.set.dayStart,cap(t,addD(T,1)));R.g=g;R.m=m;
   return{h:`Unfinished, ${R.i+1} of ${R.q.length}`,b:`<div class="c${t.color||0}" style="display:flex;gap:12px;align-items:center"><span class="pill" style="width:52px;min-height:72px;height:72px;flex:none;place-items:center;padding:0">${ic(t.icon)}</span><div><b style="font-size:20px;font-weight:600">${esc(t.title)}</b><p class="hint">${t.date?dname(t.date):'In your inbox'}${t.start!=null?' at '+fm(t.start):''}, ${fd(t.dur)}</p><div class="row" style="display:block;padding:0">${dueH(t)}</div></div></div>
   <div class="how"><button data-a="rp" data-v="done">I did it<small>Mark it done</small></button><button data-a="rp" data-v="today" ${g==null?'disabled':''}>Today<small>${g==null?no(T):'At '+fm(g)}</small></button><button data-a="rp" data-v="tmrw" ${m==null?'disabled':''}>Tomorrow<small>${m==null?no(addD(T,1)):'At '+fm(m)}</small></button><button data-a="rp" data-v="inbox">Inbox<small>Decide later</small></button><button data-a="rp" data-v="del">Delete<small>Let it go</small></button><button data-a="rp" data-v="skip">Skip<small>Leave it as is</small></button></div>
-  <div class="f"><label for="rp-d">Or pick a day</label><input type="date" id="rp-d" data-f="rpd" min="${T}"></div>`}}
+  <div class="f"><label for="rp-d">Or pick a day</label><div style="display:flex;gap:8px"><input type="date" id="rp-d" data-f="rpd" min="${T}" style="flex:1"><button class="bt pr" data-a="rpgo" disabled>Move</button></div></div>`}}
 function rp(v){const k=R.q[R.i],t=get(k),b=new Batch,T=today();if(v==='done')b.patch(k,{done:true});if(v==='today')b.patch(k,{date:T,start:R.g});if(v==='tmrw')b.patch(k,{date:addD(T,1),start:R.m});if(v==='inbox')b.patch(k,{date:null,start:null});if(v==='del')b.del(k);if(/^\d/.test(v)){if(cap(t,v)<0){toast('That’s after its deadline, '+dl(t.due));paint();return}b.patch(k,{date:v,start:findGap(timed(v),t.dur,v===T?nowM():S.set.dayStart,cap(t,v))??t.start??findGap(timed(v),t.dur,S.set.dayStart,1440)??540})};commit(b);R.i++;paint(true)}
 /* ---------- focus timer ---------- */
 let F=null;try{F=JSON.parse(localStorage.getItem(LS+'-f')||'null')}catch(e){}
 const saveF=()=>{try{localStorage.setItem(LS+'-f',JSON.stringify(F))}catch(e){}};
 const el=()=>F?(F.paused||Date.now())-F.t0:0;
-function focus(key){const T=today(),n=nowM();let t=key&&get(key)||timed(T).find(x=>!x.done&&x.start<=n&&x.start+x.dur>n)||timed(T).find(x=>!x.done&&x.start+x.dur>n);if(!t&&!F){toast('Plan a task first, then focus on it');return}
-  if(!F||(key&&F.key!==key)){const e=t.start+t.dur,run=t.date===T&&t.start!=null&&n>=t.start&&n<e;const d=new Date;F={key:t.key,t0:Date.now(),total:run?(e-n)*60-d.getSeconds():t.dur*60,paused:0,ph:''};if(F.total<30)F.total=60;saveF()}open(focusH)}
+function focus(key){const T=today(),n=nowM();let t=key&&get(key)||timed(T).find(x=>!x.done&&x.start<=n&&endOf(x)>n)||timed(T).find(x=>!x.done&&endOf(x)>n);if(!t&&!F){toast('Plan a task first, then focus on it');return}
+  if(!F||(key&&F.key!==key)){const run=t.date===T&&t.start!=null&&n>=t.start&&n<endOf(t);const d=new Date;F={key:t.key,t0:Date.now(),total:run?leftOf(t,n)*60-(t.segs.some(([a,b])=>a<=n&&n<b)?d.getSeconds():0):t.dur*60,paused:0,ph:''};if(F.total<30)F.total=60;saveF()}open(focusH)}
 function fstate(){const s=el()/1000,left=F.total-s,w=S.set.work*60,c=w+S.set.brk*60,p=s%c,br=S.set.pomo&&p>=w;return{s,left,br,ph:S.set.pomo?(br?c-p:w-p):left}}
 const mm=s=>{const o=s<0;s=Math.abs(Math.round(s));const h=~~(s/3600);return(o?'+':'')+(h?h+':'+pad(~~(s/60)%60):~~(s/60))+':'+pad(s%60)};
 function focusH(){const t=F&&get(F.key);if(!t)return{h:'Focus',b:'<p>That task is gone.</p>'};const x=fstate();return{h:esc(t.title),b:`<div class="ring c${t.color||0}"><svg viewBox="0 0 120 120" aria-hidden="true"><circle cx="60" cy="60" r="52" fill="none" stroke="var(--soft)" stroke-width="12"/><circle id="f-r" cx="60" cy="60" r="52" fill="none" stroke="var(--c)" stroke-width="12" stroke-linecap="round" transform="rotate(-90 60 60)" stroke-dasharray="326.7" /></svg><div><strong id="f-t"></strong><small id="f-s"></small></div></div>
@@ -522,10 +556,10 @@ let ac=null;document.addEventListener('pointerdown',()=>{try{ac=ac||new(window.A
 function chime(){if(!S.set.sound||!ac)return;try{[660,880].forEach((f,i)=>{const o=ac.createOscillator(),g=ac.createGain(),t=ac.currentTime+i*.18;o.frequency.value=f;g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(.25,t+.02);g.gain.exponentialRampToValueAtTime(.0001,t+.5);o.connect(g).connect(ac.destination);o.start(t);o.stop(t+.55)})}catch(e){}}
 let lastM=nowM(),lastD=today();
 function tick(){const n=nowM(),T=today();if(T!==lastD){if(S.date===lastD)S.date=T;lastD=T;lastM=-1}if(n===lastM)return;
-  if(n-lastM<10)for(const t of timed(T)){if(t.done)continue;for(const a of t.alerts||[]){const at=a<0?t.start+t.dur:t.start-a;if(at>lastM&&at<=n){chime();toast(a<0?`${t.title}: time’s up`:a?`${t.title} starts in ${fd(a)}`:`Time for ${t.title}`,a<0?[['Need more time',()=>adjust(t.key,'more')],['Finished',()=>check(t.key)]]:[['Focus',()=>focus(t.key)]])}}}
+  if(n-lastM<10)for(const t of timed(T)){if(t.done)continue;for(const a of t.alerts||[]){const at=a<0?endOf(t):t.start-a;if(at>lastM&&at<=n){chime();toast(a<0?`${t.title}: time’s up`:a?`${t.title} starts in ${fd(a)}`:`Time for ${t.title}`,a<0?[['Need more time',()=>adjust(t.key,'more')],['Finished',()=>check(t.key)]]:[['Focus',()=>focus(t.key)]])}}}
   lastM=n;render()}
 /* ---------- phone calendar ---------- */
-const calItems=()=>{const T=today(),o=[];for(let i=0;i<14;i++)for(const t of day(addD(T,i)))if(!t.ics&&t.start!=null&&(!S.set.calFixed||t.fixed))o.push(t);return o};
+const calItems=()=>{const T=today(),o=[];for(let i=0;i<14;i++)for(const t of day(addD(T,i)))if(!t.ics&&t.start!=null&&(!S.set.calFixed||t.fixed))t.segs.forEach(([a,b],i)=>o.push({...t,key:i?t.key+'~'+i:t.key,start:a,dur:b-a}));return o};
 const sig=t=>[t.title,t.date,t.start,t.dur].join('|');
 function calDiff(){const m=(S.tasks.get('sync')||{}).m||{},T=today(),o=[],seen=new Set();for(const t of calItems()){seen.add(t.key);if(!m[t.key]||m[t.key].s!==sig(t))o.push({t,seq:m[t.key]?m[t.key].q+1:0})}
   for(const k in m)if(!seen.has(k)&&!m[k].x&&m[k].s.split('|').slice(-3)[0]>=T)o.push({gone:k,seq:m[k].q+1,s:m[k].s});return o}
@@ -555,6 +589,7 @@ function setH(){const s=S.set;return{h:'Settings',b:`<div class="two"><div class
   <div class="f"><label for="s-i">Import calendars (.ics), one or several, or a Stretch Day backup</label><input type="file" id="s-i" data-f="import" multiple accept=".ics,.json,text/calendar,application/json"></div>${bt('backup','Save a backup','','ArrowDownToLine')}
   <p class="hint">${S.status==='synced'?'Your tasks are saved to your account and follow you to your other devices.':'Your tasks are saved on this device only. Clearing browser data erases them, so save a backup now and then.'}</p>
   ${CFG.claude?'<claude-share></claude-share>':''}
+  <div><h3 style="font-size:17px;font-weight:600">About</h3><p>Stretch Day, version ${VERSION}</p><p class="hint">Released ${D(RELEASED,{month:'long',day:'numeric',year:'numeric'})}</p></div>
   <p class="hint"><b style="color:var(--ink);font-weight:500">Stretch Day is free and open source.</b> It’s licensed under the GNU AGPL 3.0, so anyone can use it, study it, change it and share it on the same terms. It comes with no warranty. ${CFG.source?`<a href="${esc(CFG.source)}" target="_blank" rel="noopener">Source code</a>`:bt('source','Get the source code')}${/^https:\/\//.test(CFG.support||'')?` <a href="${esc(CFG.support)}" target="_blank" rel="noopener">Support this project</a>`:''}</p>
   <p class="hint">Icons by Lucide (ISC license). Rubik typeface (SIL Open Font License).</p>`}}
 function helpH(){const mk=(k,title,start,dur,icon,color,x)=>({id:k,key:k,title,start,dur,icon,color,subs:[],date:today(),...x});const w=mk('a','Write report',540,60,'PenLine',0),em=mk('b','Email',600,45,'Mail',1),me=mk('c','Team meeting',660,60,'Users',8,{fixed:true}),lu=mk('d','Lunch',720,45,'Utensils',4),L=[w,em,me,lu];
@@ -562,10 +597,11 @@ function helpH(){const mk=(k,title,start,dur,icon,color,x)=>({id:k,key:k,title,s
   const it=(h,l,d)=>`<section><h3>${h}</h3><ul>${l.map(x=>`<li>${x}</li>`).join('')}</ul>${d?demo(d):''}</section>`;
   return{h:'How to use Stretch Day',b:`<input id="h-q" data-f="hq" placeholder="Search these instructions" aria-label="Search these instructions"><p class="hint">Free and open source. The pictures are examples, not your tasks.</p><div class="hp">
   ${it('Your day at a glance',['Longer tasks have taller shapes. The blue line marks the time now.','Tap a task to open it. Tap its circle when it’s done.','Tap any “free” gap to plan something there.'],rowH({...w,act:true},565)+rowH(em,565))}
-  ${it('Add a task',['Tap the + button and type what, when and how long: “Gym tomorrow 6pm for 45 min”.','Tap the yellow button to fill in the details for you.','Choose “Fixed time” for classes and meetings, so nothing moves them.'],`<div class="sum" style="background:var(--soft);border-radius:10px;padding:10px 12px;color:var(--ink);font-size:16px;margin-bottom:8px">Gym tomorrow 6pm for 45 min</div><span class="bt y" style="width:100%">Use: Gym, Tomorrow, ${fm(1080)}, 45 min</span>`)}
+  ${it('Add a task',['Tap the + button and type what, when and how long: “Gym tomorrow 6pm for 45 min”.','Tap the yellow button to fill in the details for you.','For longer tasks, type the hours and minutes under “How long?”. Half hours like 2.5 work too.','Choose “Fixed time” for classes and meetings, so nothing moves them.'],`<div class="sum" style="background:var(--soft);border-radius:10px;padding:10px 12px;color:var(--ink);font-size:16px;margin-bottom:8px">Gym tomorrow 6pm for 45 min</div><span class="bt y" style="width:100%">Use: Gym, Tomorrow, ${fm(1080)}, 45 min</span>`)}
   ${it('When you need more time',['Tap “Need more time” on the task. Say how much.','Pick where it comes from. Compare before and after, then tap Apply.','Below the picture, lock a task to keep it still, or change its length with − and +.'],`<div style="display:grid;gap:8px">${howH(['push','next','share','gap'],'next',h=>({push:'1 task moves',next:'Email: 15 min shorter',share:'Email: 15 min shorter',gap:'At '+fm(765)})[h])}${pv(615,'next')}</div>`)}
   ${it('What each choice does',['<b>Push everything later:</b> tasks slide along until a gap absorbs it.','<b>Take it from the next task:</b> the next one starts late but still ends on time.','<b>Spread it out:</b> the tasks in the way each give up a little.','<b>Later today, tomorrow, or inbox:</b> the unfinished part becomes its own task, with its unfinished subtasks.'])}
-  ${it('Deadlines',['Open a task and set a deadline: a day, and a time if you need one. Or type it: “Send slides by Friday 3pm”.','When you reallocate time, a task with a deadline moves ahead of others if that’s what it takes to finish on time.','Choices that would miss a deadline say so, and the app picks another one for you. You can still go ahead, but you have to confirm it.','Schedule, Replan and “finish later” only offer times before the deadline. A red flag means it’s planned too late or has passed.'],(()=>{const t=mk('a','Write report',540,60,'PenLine',0),u=mk('e','Errands',600,45,'ShoppingCart',6),v=mk('b','Email',645,30,'Mail',1,{due:today(),dueT:690,lim:690}),p=plan({list:[t,u,v],task:t,newEnd:630,how:'push',dayEnd:1320});return rowH(v,null)+tracks({task:t,p,newEnd:630},120)+bumpH(p.bumped)})())}
+  ${it('Deadlines',['Open a task and set a deadline: a day, and a time if you need one. Or type it: “Send slides by Friday 3pm”.','A midnight deadline means the end of that day, right after 11:59 pm.','When you reallocate time, a task with a deadline moves ahead of others if that’s what it takes to finish on time.','Choices that would miss a deadline say so, and the app picks another one for you. You can still go ahead, but you have to confirm it.','Schedule, Replan and “finish later” only offer times before the deadline. A red flag means it’s planned too late or has passed.'],(()=>{const t=mk('a','Write report',540,60,'PenLine',0),u=mk('e','Errands',600,45,'ShoppingCart',6),v=mk('b','Email',645,30,'Mail',1,{due:today(),dueT:690,lim:690}),p=plan({list:[t,u,v],task:t,newEnd:630,how:'push',dayEnd:1320});return rowH(v,null)+tracks({task:t,p,newEnd:630},120)+bumpH(p.bumped)})())}
+  ${it('Around meetings',['Mark classes and meetings as “Fixed time”. They never move.','If a task runs into one, it pauses and picks up again afterwards. You’ll see it in two parts, but it’s still one task.','Its length is your working time. The meeting doesn’t count.','Can’t be interrupted? Open the task and turn on “Do it in one go”.'],(()=>{const t=mk('a','Write report',600,90,'PenLine',0,{segs:[[600,660],[720,750]],end:750});return rowH(t,null)+rowH(me,null)+rowH(t,null,1)})())}
   ${it('When you finish early',['Tap the circle. If there’s time left over, tap “Use that time”.','Start everything sooner, give it to the next task, do something from your inbox, or keep it free.'],pv(580,'pull'))}
   ${it('When the whole day slips',['Tap “Shift day” to move everything left by the same amount.','“Restart from now” lines tasks up from this moment. “Fit what’s left” also shortens them to finish before wind-down.'],'<nav>'+navH(3,2)+'</nav>')}
   ${it('Move things by hand',['Drag a task’s colored shape to a new time.','Drag the small bar at its bottom edge to make it longer or shorter.','Made a mistake? Tap Undo at the top.'],rowH(em,null))}
@@ -587,46 +623,46 @@ function example(){const b=new Batch,n=Math.round(nowM()/5)*5,s=Math.max(0,Math.
 const X={close,undo,redo,today(){S.date=today();S.view='day';render()},go(v){S.date=v;render();$('main').scrollTop=0},open(v){S.date=v;S.view='day';render()},mgo(v){S.date=v;render()},
   week(){S.view=S.view==='week'?'day':'week';render()},month(){S.view=S.view==='month'?'day':'month';render()},
   new:newTask,edit,check,example,help(){open(helpH)},energy(){open(enH)},emax(v){saveSet({eMax:+v});paint();render()},settings(){open(setH)},cal(){open(calH)},inbox(){open(X.ib)},ib:()=>({h:'Inbox',b:inboxH()}),shift(){H={mode:'by',n:15};open(shiftH)},replan(){R={q:pending().map(t=>t.key),i:0};open(replanH)},focus(v){focus(v||undefined)},
-  more(v){adjust(v,'more')},fin(v){const t=get(v);if(nowM()-t.start-t.dur>=5&&nowM()-t.start-t.dur<180)adjust(v,'late');else check(v)},
-  slot(v){const t=get(v),f=findFree(t);if(!f){toast(t.due&&t.due>=today()?'No free gap before its deadline':'No free gap in the next two weeks');return}const b=new Batch;b.patch(v,f);S.date=f.date;S.view='day';close();commit(b,`${dname(f.date)} at ${fm(f.start)}`)},
+  more(v){adjust(v,'more')},fin(v){const t=get(v),o=nowM()-endOf(t);if(o>=5&&o<180)adjust(v,'late');else check(v)},
+  slot(v){const t=get(v),f=findFree(t);if(!f){toast(t.due&&!passed(t)?'No free gap before its deadline':'No free gap in the next two weeks');return}const b=new Batch;b.patch(v,f);S.date=f.date;S.view='day';close();commit(b,`${dname(f.date)} at ${fm(f.start)}`)},
   paste(){const el2=dlg().open?dlg().querySelector('#pl'):$('#pl');const L=el2.value.split('\n').map(x=>x.replace(/^\s*(?:[-*•]|\d+[.)]|\[.?\])\s*/,'').trim()).filter(Boolean);if(!L.length)return;const b=new Batch;L.forEach((t,i)=>b.put(blank({title:t,date:null,at:Date.now()-i,...guess(t)})));commit(b,pl(L.length,'task')+' added');if(sheet)paint()},
   icons(){E.icons=!E.icons;paint()},icon(v){E.t.icon=v;E.auto=false;E.icons=false;paint()},color(v){E.t.color=+v;E.auto=false;paint()},
   mode(v){const t=E.t;if(v==='inbox'){t.date=null;t.start=null}else{t.date=t.date||S.date;if(v==='all')t.start=null;else if(t.start==null)t.start=findGap(timed(t.date),t.dur,t.date===today()?nowM():S.set.dayStart,S.set.dayEnd)??540}paint()},
   duerm(){delete E.t.due;delete E.t.dueT;paint()},
-  dur(v){E.t.dur=+v;paint()},fixed(){E.t.fixed=!E.t.fixed;paint()},subadd(){(E.t.subs=E.t.subs||[]).push({t:'',d:false});paint();$('#sub'+(E.t.subs.length-1))?.focus()},subrm(v){E.t.subs.splice(+v,1);paint()},subck(v){E.t.subs[v].d=!E.t.subs[v].d;paint()},
+  dur(v){E.t.dur=+v;paint()},fixed(){E.t.fixed=!E.t.fixed;paint()},whole(){E.t.whole=!E.t.whole;paint()},subadd(){(E.t.subs=E.t.subs||[]).push({t:'',d:false});paint();$('#sub'+(E.t.subs.length-1))?.focus()},subrm(v){E.t.subs.splice(+v,1);paint()},subck(v){E.t.subs[v].d=!E.t.subs[v].d;paint()},
   rep(v){E.t.repeat=v?{freq:v,every:1,...(v==='weekly'?{days:[pd(E.t.date).getDay()]}:{})}:null;if(!v)delete E.t.repeat;paint()},wd(v){const r=E.t.repeat,d=new Set(r.days||[]);d.has(+v)?d.size>1&&d.delete(+v):d.add(+v);r.days=[...d];paint()},
   al(v){const a=new Set(E.t.alerts||[]);a.has(+v)?a.delete(+v):a.add(+v);E.t.alerts=[...a];paint()},en(v){E.t.energy=+v;paint()},
   useparse(){const{found,...r}=parseText(E.t.title,today(),nowM());Object.assign(E.t,r);const g=guess(r.title);if(g&&E.auto)Object.assign(E.t,g);if(r.start==null&&r.date&&!r.repeat&&r.date!==S.date)E.t.start=findGap(timed(r.date),E.t.dur,S.set.dayStart,cap(E.t,r.date))??540;else if(r.start==null&&r.due&&E.t.date&&E.t.start!=null){const f=findFree(E.t);if(f)Object.assign(E.t,f)}paint()},
-  save(){saveEdit()},scope(v){saveEdit(v)},del(){delTask()},dscope(v){delTask(v)},dup(){const b=new Batch,t={...get(E.key),id:uid(),done:false,at:Date.now()};delete t.repeat;delete t.ov;if(t.start!=null)t.start=findGap(timed(t.date),t.dur,t.start+t.dur,S.set.dayEnd)??t.start;b.put(t);close();commit(b,'Duplicated')},tmrw(){const t=get(E.key),b=new Batch,d=addD(t.date&&t.date>today()?t.date:today(),1);if(cap(t,d)<0){toast('That’s after its deadline, '+dl(t.due));return}b.patch(E.key,{date:d,start:t.start==null?null:findGap(timed(d),t.dur,t.start,cap(t,d))??findGap(timed(d),t.dur,S.set.dayStart,cap(t,d))??t.start});close();commit(b,'Moved to '+dl(d))},
+  save(){saveEdit()},scope(v){saveEdit(v)},del(){delTask()},dscope(v){delTask(v)},dup(){const b=new Batch,t={...get(E.key),id:uid(),done:false,at:Date.now()};delete t.repeat;delete t.ov;if(t.start!=null)t.start=findGap(timed(t.date),t.dur,endOf(t),S.set.dayEnd)??t.start;b.put(t);close();commit(b,'Duplicated')},tmrw(){const t=get(E.key),b=new Batch,d=addD(t.date&&t.date>today()?t.date:today(),1);if(cap(t,d)<0){toast('That’s after its deadline, '+dl(t.due));return}b.patch(E.key,{date:d,start:t.start==null?null:findGap(timed(d),t.dur,t.start,cap(t,d))??findGap(timed(d),t.dur,S.set.dayStart,cap(t,d))??t.start});close();commit(b,'Moved to '+dl(d))},
   amode(v){const t=A.t;adjust(A.key,v)},amt(v){A.n=+v;A.man={};repick();paint()},how(v){A.how=v;A.man={};if(v==='fill')A.fill=A.fits[0]?.id;calc();paint()},fillp(v){A.fill=v;paint()},abump(v){aend(A.end+ +v);paint()},
   man(v){const i=v.lastIndexOf('|'),k=v.slice(0,i),r=A.p.rows.find(r=>r.x.key===k);A.man[k]=Math.max(5,r.d+ +v.slice(i+1));calc();paint()},lock(v){A.locks[v]=!A.locks[v];delete A.man[v];calc();paint()},apply:applyAdj,
-  hm(v){H.mode=v;paint()},hn(v){H.n=+v;paint()},happly(){const b=new Batch;H.r.changed.forEach(r=>b.patch(r.x.key,{start:r.s,dur:r.d}));const n=H.r.changed.length;close();commit(b,pl(n,'task')+' moved')},rp,
+  hm(v){H.mode=v;paint()},hn(v){H.n=+v;paint()},rpgo(){if(R.d){const d=R.d;R.d='';rp(d)}},happly(){const b=new Batch;H.r.changed.forEach(r=>b.patch(r.x.key,{start:r.s,dur:r.d}));const n=H.r.changed.length;close();commit(b,pl(n,'task')+' moved')},rp,
   fpause(){if(F.paused){F.t0+=Date.now()-F.paused;F.paused=0}else F.paused=Date.now();saveF();paint();fpaint()},fmore(){A_focus('more')},fdone(){A_focus('done')},fstop(){F=null;saveF();close();render()},pomo(){saveSet({pomo:!S.set.pomo});F.ph='';paint();fpaint()},fsub(v){const t=get(F.key),b=new Batch,s=copy(t.subs);s[v].d=!s[v].d;b.patch(F.key,{subs:s});commit(b);paint();fpaint()},
   scal(){saveSet({cal:!S.set.cal});paint();render()},scalf(){saveSet({calFixed:!S.set.calFixed});paint();render()},scala(v){saveSet({calAlert:+v});paint()},scalh(v){saveSet({calHow:v});paint()},calgo(){saveSet({cal:true});close();pushCal();render()},calup(){pushCal()},
   's-dur'(v){saveSet({dur:+v});paint()},copyday(){open(()=>({h:'Copy '+dname(S.date),b:`<div class="f"><label for="cd">Copy every task to</label><input type="date" id="cd" value="${addD(S.date,1)}"></div>`,f:bt('docopy','Copy tasks','pr')}))},docopy(){const d=$('#cd').value;if(!d)return;const b=new Batch;day(S.date).forEach(t=>{const n={...t,id:uid(),date:d,done:false,subs:(t.subs||[]).map(s=>({...s,d:false}))};delete n.repeat;delete n.ov;if(n.due&&n.due<d){delete n.due;delete n.dueT}b.put(n)});const n=b.m.size;S.date=d;close();commit(b,pl(n,'task')+' copied')},
-  shareday(){const x=dname(S.date)+'\n'+day(S.date).map(t=>(t.start==null?'All day':fm(t.start)+' to '+fm(t.start+t.dur))+'  '+t.title).join('\n');navigator.clipboard.writeText(x).then(()=>{close();toast('Copied')},()=>toast('Copying isn’t allowed here'))},
+  shareday(){const x=dname(S.date)+'\n'+day(S.date).map(t=>(t.start==null?'All day':t.segs.map(([a,b])=>fm(a)+' to '+fm(b)).join(', '))+'  '+t.title).join('\n');navigator.clipboard.writeText(x).then(()=>{close();toast('Copied')},()=>toast('Copying isn’t allowed here'))},
   async backup(){if(await giveFile('stretch-day-backup-'+today()+'.json',JSON.stringify({app:'stretch-day',v:1,tasks:all()}),'application/json'))toast('Backup saved')},
   source(){open(()=>({h:'Source code',b:'<p>This page is the whole app, so its source is its own code. You can save a copy to read, change or host.</p><p class="hint">GNU AGPL 3.0: gnu.org/licenses/agpl-3.0</p>',f:bt('srcdl','Download the source','pr')}))},async srcdl(){await giveFile('stretch-day.html',SRC,'text/html')},
 
   mini(){open(focusH);fpaint();mini()}};
 for(const k of['push','sound','h24','rpAll','easy'])X['s-'+k]=()=>{saveSet({[k]:!S.set[k]});paint();render()};X['s-week0']=()=>{saveSet({week0:S.set.week0?0:1});paint();render()};
 const SRC='<!DOCTYPE html>\n'+document.documentElement.outerHTML;
-function aend(m){const t=A.t,e=t.start+t.dur;A.end=A.mode==='early'?Math.max(t.start+1,Math.min(e-1,m)):Math.max(e+1,m);A.man={};repick()}
+function aend(m){const t=A.t,e=endOf(t);A.end=A.mode==='early'?Math.max(t.start+1,Math.min(e-1,m)):Math.max(e+1,m);A.man={};repick()}
 let skipClick=false;
 document.addEventListener('click',e=>{if(skipClick){skipClick=false;e.preventDefault();return}if(e.target===dlg()){close();render();return}const b=e.target.closest('[data-a]');if(!b||b.disabled||b.closest('.demo'))return;const f=X[b.dataset.a];f&&f(b.dataset.v)});
 document.addEventListener('input',e=>{const i=e.target,f=i.dataset.f,v=i.value;if(!f)return;const t=E&&E.t;
-  if(f==='title'){t.title=v;if(E.auto){const p=past(v).pop(),g=p?{icon:p.icon,color:p.color}:guess(v);if(g&&(g.icon!==t.icon||g.color!==t.color)){Object.assign(t,g);const b=dlg().querySelector('[data-a=icons]');b.className='c'+t.color;b.innerHTML=ic(t.icon)}if(p&&p.dur!==t.dur){t.dur=p.dur;const q=$('#e-dur');q&&(q.value=p.dur)}}$('#e-p').innerHTML=parsedH();$('#e-h').innerHTML=histH()}
+  if(f==='title'){t.title=v;if(E.auto){const p=past(v).pop(),g=p?{icon:p.icon,color:p.color}:guess(v);if(g&&(g.icon!==t.icon||g.color!==t.color)){Object.assign(t,g);const b=dlg().querySelector('[data-a=icons]');b.className='c'+t.color;b.innerHTML=ic(t.icon)}if(p&&p.dur!==t.dur){t.dur=p.dur;const q=$('#e-dur');if(q){q.value=p.dur%60;$('#e-hr').value=~~(p.dur/60)}durOn()}}$('#e-p').innerHTML=parsedH();$('#e-h').innerHTML=histH()}
   else if(f==='notes')t.notes=v;else if(f==='sub')t.subs[i.dataset.i].t=v;else if(f==='iq'){E.iq=v;$('#e-il').innerHTML=iconsH()}
-  else if(f==='dur'&&+v>0){t.dur=Math.min(1440,+v);if(t.start!=null)$('#e-end').textContent='Ends '+fm(t.start+t.dur)}else if(f==='every'&&+v>0)t.repeat.every=+v;
+  else if(f==='dur'){const n=Math.round((+$('#e-hr').value||0)*60+(+$('#e-dur').value||0));if(!(n>0))return;t.dur=Math.min(1440,n);durOn();if(t.start!=null)$('#e-end').textContent=endTxt(t)}else if(f==='every'&&+v>0)t.repeat.every=+v;
   else if(f==='hq'){const q=v.trim().toLowerCase();dlg().querySelectorAll('.hp section').forEach(x=>x.hidden=q&&!x.textContent.toLowerCase().includes(q))}
   else if(f==='aiq'&&typeof AI!=='undefined')AI.q=v});
 document.addEventListener('change',e=>{const i=e.target,f=i.dataset.f,v=i.value;if(!f)return;const t=E&&E.t;
-  if(f==='date'&&v)t.date=v;else if(f==='start'&&v)t.start=vt(v);else if(f==='due'){if(v)t.due=v;else{delete t.due;delete t.dueT}}else if(f==='duet'){if(v){t.dueT=vt(v);if(!t.repeat&&!t.due)t.due=t.date||today()}else delete t.dueT}else if(f==='until'){t.repeat.until=v||undefined}else if(f==='tz')E.tz=v;
-  else if(f==='an'&&+v>0){A.n=Math.min(600,+v);A.man={};repick()}else if(f==='aend'&&v){let m=vt(v);if(m<A.t.start&&A.mode==='late')m+=1440;aend(m)}else if(f==='rpd'&&v){rp(v);return}
+  if(f==='date'&&v)t.date=v;else if(f==='dur'){}else if(f==='start'&&v)t.start=vt(v);else if(f==='due'){if(v)t.due=v;else{delete t.due;delete t.dueT}}else if(f==='duet'){if(v){t.dueT=dueIn(v);if(!t.repeat&&!t.due)t.due=t.date||today()}else delete t.dueT}else if(f==='until'){t.repeat.until=v||undefined}else if(f==='tz')E.tz=v;
+  else if(f==='an'&&+v>0){A.n=Math.min(600,+v);A.man={};repick()}else if(f==='aend'&&v){let m=vt(v);if(m<A.t.start&&A.mode==='late')m+=1440;aend(m)}else if(f==='rpd'){R.d=v;const q=dlg().querySelector('[data-a=rpgo]');q.disabled=!v;return}
   else if(f==='fnote'){const b=new Batch;b.patch(F.key,{notes:v});commit(b);return}
   else if(f==='import'){importFiles([...i.files]);return}else if(f==='aiimg'&&typeof AI!=='undefined'){AI.img=i.files[0];return}
   else if(f.startsWith('s-')){const k=f.slice(2);if(!v)return;const o={[k]:k.startsWith('day')?vt(v):Math.max(1,+v)};if(k==='dayEnd'&&o.dayEnd<=S.set.dayStart)o.dayEnd=1439;if(k==='dayStart'&&o.dayStart>=S.set.dayEnd)o.dayStart=Math.max(0,S.set.dayEnd-60);saveSet(o);render()}else return;
-  if(sheet)paint()});
+  if(f==='start'&&$('#e-end'))$('#e-end').textContent=endTxt(t);if(sheet)softPaint()});
 document.addEventListener('submit',e=>{e.preventDefault();const f=e.target.dataset.form;if(f==='quick'){const i=e.target.querySelector('input'),v=i.value.trim();if(!v)return;const r=parseText(v,today(),nowM()),{found,...p}=r,b=new Batch;b.put(blank({date:null,...guess(v),...p}));i.value='';commit(b,p.date?`Added to ${dl(p.date)}`:'Added to inbox');if(sheet)paint();(dlg().open?dlg().querySelector('#qi'):$('#side #qi'))?.focus()}
   if(f==='fsub'){const i=e.target.querySelector('input'),v=i.value.trim();if(!v)return;const b=new Batch;b.patch(F.key,{subs:[...(get(F.key).subs||[]),{t:v,d:false}]});commit(b);paint();fpaint()}});
 async function importFiles(fs){if(!fs.length)return;const ics=[];for(const f of fs){const x=await f.text();if(/BEGIN:VCALENDAR/i.test(x))ics.push([f,x]);else if(fs.length===1)return restore(x);else{toast(f.name+' isn’t a calendar file');return}}
@@ -637,23 +673,25 @@ async function importFiles(fs){if(!fs.length)return;const ics=[];for(const f of 
 function restore(x){const b=new Batch;try{const j=JSON.parse(x);if(j.app!=='stretch-day'||!Array.isArray(j.tasks))throw 0;j.tasks.filter(t=>t&&/^[\w-]+$/.test(t.id)&&(t.kind||typeof t.title==='string'&&(t.date==null||/^\d{4}-\d\d-\d\d$/.test(t.date))&&(t.start==null||Number.isFinite(t.start))&&t.dur>0)&&t.kind!=='sync').forEach(t=>b.m.set(t.id,{...t,...(t.kind?{}:{color:Math.max(0,Math.min(8,+t.color||0))})}));close();commit(b,'Backup restored');readSet();render()}catch(e){toast('That file isn’t a calendar or a Stretch Day backup')}}
 addEventListener('keydown',e=>{if((e.metaKey||e.ctrlKey)&&e.key.toLowerCase()==='z'&&!/INPUT|TEXTAREA/.test(e.target.tagName)){e.preventDefault();e.shiftKey?redo():undo();return}
   if(e.key==='Enter'&&e.target.id==='e-title'){e.preventDefault();parseText(E.t.title,today(),nowM()).found&&E.isNew?X.useparse():saveEdit();return}
+  if(e.key==='Enter'&&inField()&&e.target.tagName==='INPUT'&&!e.target.form){e.preventDefault();e.target.blur();return}
   if(dlg().open||/INPUT|TEXTAREA|SELECT/.test(e.target.tagName)||e.metaKey||e.ctrlKey||e.altKey)return;const k=e.key;if(k==='n'){e.preventDefault();newTask()}else if(k==='t')X.today();else if(k==='ArrowLeft')X.go(addD(S.date,-1));else if(k==='ArrowRight')X.go(addD(S.date,1));else if(k==='?')open(helpH)});
 /* ---------- dragging ---------- */
-document.addEventListener('pointerdown',e=>{if(e.button||e.target.closest('.demo'))return;const g=e.target.closest('.gr'),p=e.target.closest('#tl .row[data-k] .pill'),q=e.target.closest('#side [data-drag]');if(!p&&!q)return;const key=q?q.dataset.drag:p.closest('.row').dataset.k,t=get(key);if(!t||S.view!=='day')return;if(t.fixed&&!q)return;
+document.addEventListener('pointerdown',e=>{if(e.button||e.target.closest('.demo'))return;const g=e.target.closest('.gr'),p=e.target.closest('#tl .row[data-k] .pill'),q=e.target.closest('#side [data-drag]');if(!p&&!q)return;const key=q?q.dataset.drag:p.closest('.row').dataset.k,t=get(key);if(!t||S.view!=='day')return;if(t.fixed&&!q||p&&!g&&+p.closest('.row').dataset.i)return;
   const y0=e.clientY,x0=e.clientX,src=q||p;let on=false,val=null,gh=null;const top=()=>$('#view').getBoundingClientRect().top,pr=(q||p).getBoundingClientRect(),p0=q?0:(g?pr.bottom:pr.top)-top(),off=y0-top()-p0;
   const mv=ev=>{if(!on){if(Math.hypot(ev.clientY-y0,ev.clientX-x0)<6)return;on=dragging=true;gh=document.createElement('div');gh.className='ghost';document.body.append(gh);src.closest('.row,li').classList.add('drag');try{src.setPointerCapture(e.pointerId)}catch(x){}}
     const m=$('main'),r=m.getBoundingClientRect();if(ev.clientY<r.top+40)m.scrollTop-=8;if(ev.clientY>r.bottom-40)m.scrollTop+=8;
-    const v=Math.round(mOf(ev.clientY-top()-(q?0:off))/5)*5;if(g){val=Math.max(t.start+5,Math.min(1440,v));gh.textContent=`${fd(val-t.start)}, ends ${fm(val)}`}else{val=Math.max(0,Math.min(1435,v));gh.textContent=fm(val);if(q&&(ev.clientX>r.right)){val=null;gh.textContent=t.title}}
+    const v=Math.round(mOf(ev.clientY-top()-(q?0:off))/5)*5;if(g){val=Math.max(t.start+5,Math.min(1440,v));gh.textContent=`${fd(workUntil(t.start,val,blocksOn(t.date,t.key),t.whole))}, ends ${fm(val)}`}else{val=Math.max(0,Math.min(1435,v));gh.textContent=fm(val);if(q&&(ev.clientX>r.right)){val=null;gh.textContent=t.title}}
     gh.style.left=Math.min(innerWidth-170,ev.clientX+24)+'px';gh.style.top=Math.max(4,ev.clientY-44)+'px'};
   const up=()=>{removeEventListener('pointermove',mv);removeEventListener('pointerup',up);removeEventListener('pointercancel',cn);dragging=false;if(!on)return;gh.remove();skipClick=true;setTimeout(()=>skipClick=false,50);if(val==null){render();return}drop(key,t,g,val)};
   const cn=()=>{removeEventListener('pointermove',mv);removeEventListener('pointerup',up);removeEventListener('pointercancel',cn);dragging=false;gh&&gh.remove();render()};
   addEventListener('pointermove',mv);addEventListener('pointerup',up);addEventListener('pointercancel',cn)});
-function drop(key,t,g,val,force){const b=new Batch,d=S.date,L=day(d).filter(x=>x.key!==key);let p={changed:[],late:[]};t={...t,lim:limitOn(t,d)};
-  if(g){if(val===t.start+t.dur){render();return}if(S.set.push&&val>t.start+t.dur)p=plan({list:L,task:t,newEnd:val,how:'push',dayEnd:S.set.dayEnd});b.patch(key,{dur:val-t.start})}
-  else{if(t.date&&val===t.start){render();return}if(S.set.push)p=plan({list:L,task:{...t,start:val,dur:0},newEnd:val+t.dur,how:'push',dayEnd:S.set.dayEnd});b.patch(key,{date:d,start:val})}
-  const end=g?val:val+t.dur,ms=end>t.lim?t:!t.repeat&&t.due&&d>t.due&&t.due>=today()?t:p.late[0]&&p.late[0].x;if(ms&&!force&&(ms!==t||end>(t.date===d?t.start+t.dur:0))){render();toast(`${ms.title} would miss its deadline`,[['Do it anyway',()=>drop(key,t,g,val,true)]]);return}
-  const ov=!g&&L.find(x=>x.start!=null&&!x.done&&x.start<=val&&x.start+x.dur>val);
-  p.changed.forEach(r=>b.patch(r.x.key,{start:r.s,dur:r.d}));commit(b,(g?fd(val-t.start):'Moved to '+fm(val))+(p.changed.length?`, ${pl(p.changed.length,'task')} pushed`:'')+(ov?`. Overlaps ${ov.title}`:''))}
+function drop(key,t,g,val,force){const b=new Batch,d=S.date,L=day(d).filter(x=>x.key!==key);let p={changed:[],late:[]};t={...t,lim:limNow(limitOn(t,d),d)};
+  const fx=blocksOn(d,key);if(!g&&!t.fixed)val=place({start:-1,dur:0,whole:t.whole},val,t.dur,fx).s;const nd=g?Math.max(5,workUntil(t.start,val,fx,t.whole)):t.dur,ns=g?t.start:val,end=wrap(ns,nd,fx,t.whole).e;
+  if(g){if(nd===t.dur){render();return}if(S.set.push&&end>endOf(t))p=plan({list:L,task:t,newEnd:end,how:'push',dayEnd:S.set.dayEnd});b.patch(key,{dur:nd})}
+  else{if(t.date&&val===t.start){render();return}if(S.set.push)p=plan({list:L,task:{...t,start:val,dur:0,end:val,segs:[]},newEnd:end,how:'push',dayEnd:S.set.dayEnd});b.patch(key,{date:d,start:val})}
+  const ms=end>t.lim?t:!t.repeat&&t.due&&d>t.due&&t.due>=today()?t:p.late[0]&&p.late[0].x;if(ms&&!force&&(ms!==t||end>(t.date===d&&t.start!=null?endOf(t):0))){render();toast(`${ms.title} would miss its deadline`,[['Do it anyway',()=>drop(key,t,g,val,true)]]);return}
+  const ov=!g&&L.find(x=>x.start!=null&&!x.done&&!x.fixed&&x.start<=val&&endOf(x)>val);
+  p.changed.forEach(r=>b.patch(r.x.key,{start:r.s,dur:r.d}));commit(b,(g?fd(nd):'Moved to '+fm(val))+(p.changed.length?`, ${pl(p.changed.length,'task')} pushed`:'')+(ov?`. Overlaps ${ov.title}`:''))}
 /* ---------- start ---------- */
 dlg().addEventListener('close',()=>{document.body.append($('#toast'));sheet=null;render()});
 render();{const m=$('main'),y=$('#nl').hidden?0:$('#nl').offsetTop;if(y>260)m.scrollTop=y-160}
