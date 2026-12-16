@@ -41,7 +41,9 @@ Each device keeps its own tasks. To move them, save a backup in Settings and imp
 ## Good to know
 
 - Reminders only go off while the app is open. Don't rely on them as an alarm.
-- Clearing your browser data erases your tasks. Save a backup in Settings now and then.
+- Clearing cookies and site data erases your tasks. Clearing only cached files does not. Save a backup in Settings now and then.
+- Safari may erase a website's data after about a week without a visit. Adding Stretch Day to your Home Screen or Dock prevents that.
+- Text size follows your device, or choose your own in Settings. The app works with a keyboard and is labeled for screen readers.
 
 ## Host your own copy
 
@@ -56,3 +58,10 @@ Copyright (C) 2026 Stretch Day contributors.
 Free software under the [GNU Affero General Public License v3.0](LICENSE). You can use, study, share and change it. If you share or host a changed version, you must offer its source code under the same license. It comes with no warranty.
 
 Icons and typeface are by others. See [THIRD-PARTY-LICENSES.txt](THIRD-PARTY-LICENSES.txt).
+
+## Security and privacy
+
+- No account, no tracking, no ads, and no server. Tasks stay in the browser on the device.
+- The page may only run its own code and only contact its own address. A Content Security Policy enforces this.
+- Text from imported calendars, backups and messages is cleaned and shown as plain text.
+- Anyone who can unlock the device and open the browser can see the tasks. Backups and handoff messages aren't encrypted.
