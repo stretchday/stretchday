@@ -8,6 +8,7 @@ No account, no ads, no tracking. Tasks stay on your own device.
 
 - Lays your day out on a timeline, with an inbox for things that have no date yet
 - Reallocates time: push later tasks, take time from the next one, spread it out, or finish later. You see before and after, and can undo it
+- Shows what runs past your wind-down time, and offers to move it earlier, shorten it or push it to the next day
 - Out of steam? Move what can wait to a day with room, and keep what's fixed or due today
 - Running late? Start over from now, squeeze it all in, or move everything, and skip what no longer makes sense
 - Travel time for anything you have to get to: attached to the task, never shortened, with a time to leave. Read from Apple Calendar files
