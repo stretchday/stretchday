@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-pcG0qzD6azAN2prO8E2KZUOm75JymMKLxsT96CenXvg='; style-src 'unsafe-inline'; font-src data:; img-src 'self' data: blob:; connect-src 'self' https://api.github.com https://www.googleapis.com; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'"><meta name="referrer" content="no-referrer"><title>Stretch Day</title>
+<html lang="en"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-UxmCnEmfAmR+hdBY4QpnQh/T2pkx1qSG4BNg836oVjY='; style-src 'unsafe-inline'; font-src data:; img-src 'self' data: blob:; connect-src 'self' https://api.github.com https://www.googleapis.com; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'"><meta name="referrer" content="no-referrer"><title>Stretch Day</title>
 <meta name="claude:search" content="A visual day planner that lays tasks on a timeline and lets a person reallocate time when a task runs over, needs more time or ends early. It has deadlines that every adjustment respects, an inbox, repeating tasks, replanning, a focus timer, week and month views and calendar export. Blue header, white timeline, colored task shapes. Also called a time-blocking app, daily planner or schedule app. Free and open source.">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="description" content="A free, open source day planner that lets you reallocate time when plans change.">
@@ -411,7 +411,7 @@ function readIcs(txt,fam){const L=txt.replace(/\r?\n[ \t]/g,'').split(/\r?\n/),e
   return[...out.values()]}
 
 /* Change these two with each release. They show in Settings, under About. */
-const VERSION='1.58',RELEASED='2026-12-23';
+const VERSION='1.58.1',RELEASED='2026-12-23';
 const CFG=window.STRETCH||{},$=s=>document.querySelector(s),esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const ic=n=>'<svg class="i" viewBox="0 0 24 24" aria-hidden="true">'+(ICONS[n]||ICONS.Circle)+'</svg>';
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7),today=()=>dk(new Date()),nowM=()=>{const d=new Date();return d.getHours()*60+d.getMinutes()};
@@ -1592,7 +1592,7 @@ function fcLine(d){if(!famOn()||S.set.fcHide||PR.n)return'';ownNeed(d);if(!FC)re
    always mean it's that person's job, so those are only offered, never added. Answers are remembered in 'fcans', by event or whole series. */
 const myS=()=>sySlug(S.set.syName),fcPpl=()=>{const L=[{sl:myS(),n:String(S.set.syName||'').trim(),aka:S.set.aka||'',me:1}];for(const p of[...famNames().map(p=>({sl:p.slug,n:p.name,aka:p.aka||'',gifts:p.gifts})),...famList().map(p=>({sl:sySlug(p.name),n:p.name,aka:''}))])if(p.sl&&!L.some(q=>q.sl===p.sl))L.push(p);return L};
 const NRE=new Map,MONTH=/^(april|may|june|august)$/i;
-function named(title,n){if(!n)return false;const sh=n.length<3;let x=NRE.get(n);if(!x){const q=n.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');NRE.set(n,x=sh?new RegExp(`(^|[\\s(,&/+:])(?:${[...new Set([q,q[0].toUpperCase()+q.slice(1),q.toUpperCase()])].filter(z=>z[0]!==z[0].toLowerCase()).join('|')||q})(?=$|[\\s),&/+:;]|['’]s)`,'gu'):new RegExp(`(^|[^\\p{L}\\p{N}])${q}(?=$|[^\\p{L}\\p{N}])`,'giu'))}
+function named(title,n){if(!n)return false;const sh=n.length<3;let x=NRE.get(n);if(!x){const q=n.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');NRE.set(n,x=sh?new RegExp(`(^|[\\s(,&/+:])(?:${[...new Set([q,q[0].toUpperCase()+q.slice(1),q.toUpperCase()])].filter(z=>z[0]!==z[0].toLowerCase()).join('|')||q})(?=$|[\\s),&/+:;]|[.!?]+(?:\\s|$)|['’]s)`,'gu'):new RegExp(`(^|[^\\p{L}\\p{N}])${q}(?=$|[^\\p{L}\\p{N}])`,'giu'))}
   for(const m of String(title).matchAll(x)){if(MONTH.test(n)){const w=m[0].slice(m[1].length),a=title.slice(0,m.index+m[1].length),z=title.slice(m.index+m[0].length);if(w[0]===w[0].toLowerCase()||/^\s*\d/.test(z)||/(\d(st|nd|rd|th)?|\b(in|by|until|till|through|thru|of|since|before|after|early|late|mid|next|this|for))[\s-]+$/i.test(a))continue}return true}return false}
 const fcWho=e=>e.who?e.who==='all'?[]:e.who.split(','):fcPpl().filter(p=>[p.n,...p.aka.split(',').map(x=>x.trim())].some(n=>named(e.title,n))).map(p=>p.sl);
 const fcNm=sl=>{const p=fcPpl().find(p=>p.sl===sl);return p?p.me?'you':p.n:titleCase(sl)},fcFor=(e,no=[])=>{const w=fcWho(e).filter(x=>!no.includes(x));return w.length?'For '+esc(andL(w.map(fcNm))):e.who==='all'?'Whole family':''};
