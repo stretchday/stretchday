@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-3Livf879UE3it36MjSizvREQqPpDqw5tSymDuzUXG44='; style-src 'unsafe-inline'; font-src data:; img-src 'self' data: blob:; connect-src 'self' https://api.github.com https://www.googleapis.com; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'"><meta name="referrer" content="no-referrer"><title>Stretch Day</title>
+<html lang="en"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-mYfV3l4GvW4qq35epkmKrfV72BY4ksyxUNVFp08Yi8Y='; style-src 'unsafe-inline'; font-src data:; img-src 'self' data: blob:; connect-src 'self' https://api.github.com https://www.googleapis.com; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'"><meta name="referrer" content="no-referrer"><title>Stretch Day</title>
 <meta name="claude:search" content="A visual day planner that lays tasks on a timeline and lets a person reallocate time when a task runs over, needs more time or ends early. It has deadlines that every adjustment respects, an inbox, repeating tasks, replanning, a focus timer, week and month views and calendar export. Blue header, white timeline, colored task shapes. Also called a time-blocking app, daily planner or schedule app. Free and open source.">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="description" content="A free, open source day planner that lets you reallocate time when plans change.">
@@ -411,7 +411,7 @@ function readIcs(txt,fam){const L=txt.replace(/\r?\n[ \t]/g,'').split(/\r?\n/),e
   return[...out.values()]}
 
 /* Change these two with each release. They show in Settings, under About. */
-const VERSION='1.54',RELEASED='2026-12-23';
+const VERSION='1.54.1',RELEASED='2026-12-23';
 const CFG=window.STRETCH||{},$=s=>document.querySelector(s),esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const ic=n=>'<svg class="i" viewBox="0 0 24 24" aria-hidden="true">'+(ICONS[n]||ICONS.Circle)+'</svg>';
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7),today=()=>dk(new Date()),nowM=()=>{const d=new Date();return d.getHours()*60+d.getMinutes()};
@@ -1478,9 +1478,13 @@ const titleCase=s=>s.replace(/(^|-)(\w)/g,(m,a,b)=>(a?' ':'')+b.toUpperCase());
 /* ---- one round: pull, merge, push, then sharing ---- */
 let syBusy=false,syAgain=false,syT=0,syAt=0;
 function syDirty(){if(hosted){clearTimeout(syT);syT=setTimeout(famOut,8000);return}if(!syOn())return;clearTimeout(syT);syT=setTimeout(syRun,6000)}
+/* The first time a device syncs as someone, it takes the settings they already chose, instead of sending its own defaults to their other devices. */
+const syWho=me=>SY.repo+'|'+me;
+function syJoin(me,R){if(SY.was===syWho(me))return;const q=(R.docs||{}).settings;if(SY.join===syWho(me)){if(q){S.tasks.set('settings',{...q,...(sySlug(q.syName)===me?{}:{syName:S.set.syName})});S.dirty.add('settings');readSet();persist();pump();render()}else saveSet({})}
+  saveSY({was:syWho(me),join:''})}
 async function syRun(){if(!syOn()||PR.n)return;if(syBusy){syAgain=true;return}syBusy=true;syAt=Date.now();
   try{const me=sySlug(S.set.syName),path=`people/${me}.json`;
-    for(let n=0;n<4;n++){const rem=await ghGet(path),R=rem?await unseal(rem.data,SY.pass):{docs:{},z:{}};syApply(syMerge(syLocal(),R));const out=syLocal();
+    for(let n=0;n<4;n++){const rem=await ghGet(path),R=rem?await unseal(rem.data,SY.pass):{docs:{},z:{}};syJoin(me,R);syApply(syMerge(syLocal(),R));const out=syLocal();
       if(rem&&sySame(out,R))break;if(await ghPut(path,await seal(out,SY.pass,rem?b64d(rem.data.salt):null),rem&&rem.sha,'Stretch Day: '+me))break}
     await syShare(me);await syPrefs(me);await rcStat(me);await famPull(me);await inboxPull(me);await famCalPull();saveSY({at:Date.now(),err:''})}
   catch(e){saveSY({err:e&&e.st===401?'GitHub refused the key. It may have expired or been deleted.':e&&(e.st===404||e.st===403)?'The repository wasn’t found, or the key can’t open it.':e&&e.name==='OperationError'?'Your passphrase doesn’t match the one your other devices use. If it was reset, turn sync off on this device and back on with the new one.':'Couldn’t reach GitHub. It will try again.'})}
@@ -1650,7 +1654,7 @@ function giveH(){const L=gvNames().filter((n,i)=>[...GV.to][i]!=='@me'),nm=L.len
 async function syOnNow(){const v=id=>(dlg().querySelector(id)||{}).value?.trim()||'',n=v('#sy-n'),r=v('#sy-r').replace(/^https?:\/\/github\.com\//,'').replace(/\.git$/,'').replace(/\/$/,''),t=v('#sy-t'),p=v('#sy-p'),f=v('#sy-f');
   if(!n||!/^[\w.-]+\/[\w.-]+$/.test(r)||!t||!p){toast('Fill in your name, the repository, the key and your passphrase');return}if(!pwOk(p)||f&&!pwOk(f)){toast(PWM);return}if(f&&f===p){toast('Use a different family passphrase from your own');return}
   saveSY({repo:r,token:t,pass:p,fam:f,err:'',at:0,shH:undefined});try{const x=await gh('');if(!x.ok){saveSY({token:'',err:x.status===401?'GitHub refused that key.':'That repository wasn’t found, or the key can’t open it.'});paint();return}}catch(e){saveSY({token:'',err:'Couldn’t reach GitHub. Check your connection.'});paint();return}
-  if(S.set.syName!==n)saveSet({syName:n});toast('Syncing…');paint();await syRun();paint();toast(SY.err?'Sync didn’t work yet':'Sync is on')}
+  if(SY.was!==syWho(sySlug(n)))saveSY({join:syWho(sySlug(n))});if(S.set.syName!==n)saveSet({syName:n});toast('Syncing…');paint();await syRun();paint();toast(SY.err?'Sync didn’t work yet':'Sync is on')}
 Object.assign(X,{sync:()=>open(syncH),fam:()=>{if(FV==='cal')FV='all';open(famH)},famv:v=>{FV=v;FCQ=null;paint()},famgive:v=>{GV={slug:v,text:'',to:new Set([v])};open(giveH);setTimeout(()=>dlg().querySelector('#gv-t')?.focus(),60)},
   gvgo:async()=>{const v=(dlg().querySelector('#gv-t')||{}).value?.trim()||'';if(!v){toast('Type the task first');return}const{found,guess:gz,...q}=parseText(v,today(),nowM()),t={title:q.title||v,dur:q.dur||30,date:q.date||null,start:q.date&&q.start!=null?q.start:null,icon:(guess(q.title||v)||{}).icon||'Circle',color:0,...(q.due?{due:q.due,dueT:q.dueT}:{})};
     const res=await gvSend(t);if(!res)return;if(res.me){const m=cleanT({...t,id:uid(),at:Date.now(),done:false,fixed:true,notes:`With ${andL(res.others)}.`});if(m)store(m.id,m);render()}close();toast(res.msg)},
