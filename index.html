@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-NOuUPy+q1wjqWgI9Ygfrq9bQXW120zL1d1mNA4zQD+w='; style-src 'unsafe-inline'; font-src data:; img-src 'self' data: blob:; connect-src 'self' https://api.github.com https://www.googleapis.com; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'"><meta name="referrer" content="no-referrer"><title>Stretch Day</title>
+<html lang="en"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-sBasW+wjy1WlKPDFW0n/8MtjzZTEjX7V1vD8Zv7sFsE='; style-src 'unsafe-inline'; font-src data:; img-src 'self' data: blob:; connect-src 'self' https://api.github.com https://www.googleapis.com; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'"><meta name="referrer" content="no-referrer"><title>Stretch Day</title>
 <meta name="claude:search" content="A visual day planner that lays tasks on a timeline and lets a person reallocate time when a task runs over, needs more time or ends early. It has deadlines that every adjustment respects, an inbox, repeating tasks, replanning, a focus timer, week and month views and calendar export. Blue header, white timeline, colored task shapes. Also called a time-blocking app, daily planner or schedule app. Free and open source.">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="description" content="A free, open source day planner that lets you reallocate time when plans change.">
@@ -382,7 +382,7 @@ function zoneToLocal(date,start,tz){if(!tz)return{date,start};const[y,m,d]=date.
 /* Outlook uses Windows zone names */
 const WINZ={"Dateline":"Etc/GMT+12","Hawaiian":"Pacific/Honolulu","Alaskan":"America/Anchorage","Pacific":"America/Los_Angeles","US Mountain":"America/Phoenix","Mountain":"America/Denver","Central":"America/Chicago","Canada Central":"America/Regina","Central America":"America/Guatemala","Eastern":"America/New_York","US Eastern":"America/Indiana/Indianapolis","Atlantic":"America/Halifax","Newfoundland":"America/St_Johns","SA Pacific":"America/Bogota","E. South America":"America/Sao_Paulo","Argentina":"America/Argentina/Buenos_Aires","GMT":"Europe/London","Greenwich":"Africa/Abidjan","W. Europe":"Europe/Berlin","Romance":"Europe/Paris","Central Europe":"Europe/Budapest","Central European":"Europe/Warsaw","E. Europe":"Europe/Chisinau","FLE":"Europe/Kiev","GTB":"Europe/Bucharest","South Africa":"Africa/Johannesburg","Egypt":"Africa/Cairo","Israel":"Asia/Jerusalem","Turkey":"Europe/Istanbul","Russian":"Europe/Moscow","Arab":"Asia/Riyadh","Arabian":"Asia/Dubai","E. Africa":"Africa/Nairobi","W. Central Africa":"Africa/Lagos","Pakistan":"Asia/Karachi","India":"Asia/Kolkata","Nepal":"Asia/Kathmandu","Bangladesh":"Asia/Dhaka","SE Asia":"Asia/Bangkok","China":"Asia/Shanghai","Singapore":"Asia/Singapore","Taipei":"Asia/Taipei","W. Australia":"Australia/Perth","Tokyo":"Asia/Tokyo","Korea":"Asia/Seoul","Cen. Australia":"Australia/Adelaide","AUS Central":"Australia/Darwin","E. Australia":"Australia/Brisbane","AUS Eastern":"Australia/Sydney","New Zealand":"Pacific/Auckland"};
 const zoneName=n=>{if(!n)return n;const k=n.replace(/ Standard Time$/,'');return k!==n&&WINZ[k]||(n==='UTC'?'UTC':n.replace(/^\/[^/]+\/(?:[^/]*\d[^/]*\/)?(?=[A-Z])/,''))};
-/* `fam` keeps what the family calendar's list needs: last day, which series a changed day belongs to, and rules like "second Tuesday" */
+/* `fam` keeps what the family calendar's list needs: last day, and which series a changed day belongs to */
 function readIcs(txt,fam){const L=txt.replace(/\r?\n[ \t]/g,'').split(/\r?\n/),ev=[];let c=null,sub=0;
   for(const l of L){if(/^BEGIN:VEVENT/i.test(l)){c={ex:[]};continue}if(/^END:VEVENT/i.test(l)){if(c)ev.push(c);c=null;continue}
     if(!c)continue;if(/^BEGIN:/i.test(l)){sub++;continue}if(/^END:/i.test(l)){sub--;continue}if(sub>0)continue;
@@ -402,7 +402,7 @@ function readIcs(txt,fam){const L=txt.replace(/\r?\n[ \t]/g,'').split(/\r?\n/),e
     if(c.r){const F={DAILY:'daily',WEEKLY:'weekly',MONTHLY:'monthly',YEARLY:'yearly'}[c.r.FREQ];if(F){t.repeat={freq:F,every:+c.r.INTERVAL||1};
       if(F==='weekly'&&c.r.BYDAY)t.repeat.days=c.r.BYDAY.split(',').map(x=>['SU','MO','TU','WE','TH','FR','SA'].indexOf(x.slice(-2))).filter(x=>x>=0);
       if(c.r.UNTIL)t.repeat.until=c.r.UNTIL.replace(/^(\d{4})(\d\d)(\d\d).*/,'$1-$2-$3');
-      if(fam&&(F==='monthly'||F==='yearly')&&c.r.BYDAY)t.repeat.nth=c.r.BYDAY.split(',').map(x=>[parseInt(x)||+c.r.BYSETPOS||0,['SU','MO','TU','WE','TH','FR','SA'].indexOf(x.slice(-2))]);
+      if((F==='monthly'||F==='yearly')&&c.r.BYDAY)t.repeat.nth=c.r.BYDAY.split(',').map(x=>[parseInt(x)||+c.r.BYSETPOS||0,['SU','MO','TU','WE','TH','FR','SA'].indexOf(x.slice(-2))]);
       if(fam&&/T\d{6}Z$/.test(c.r.UNTIL||''))try{const u=c.r.UNTIL;t.repeat.until=zoneToLocal(t.repeat.until,+u.slice(9,11)*60+ +u.slice(11,13),'UTC').date}catch(e){}
       if(c.r.COUNT){let n=+c.r.COUNT,d=t.date,g=0;while(n>0&&g++<4000){if(occurs(t,d)&&--n===0)break;d=addD(d,1)}t.repeat.until=d}
       c.ex.forEach(d=>{(t.ov=t.ov||{})[d]={skip:true}})}}
@@ -411,7 +411,7 @@ function readIcs(txt,fam){const L=txt.replace(/\r?\n[ \t]/g,'').split(/\r?\n/),e
   return[...out.values()]}
 
 /* Change these two with each release. They show in Settings, under About. */
-const VERSION='1.53',RELEASED='2026-12-23';
+const VERSION='1.53.1',RELEASED='2026-12-23';
 const CFG=window.STRETCH||{},$=s=>document.querySelector(s),esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const ic=n=>'<svg class="i" viewBox="0 0 24 24" aria-hidden="true">'+(ICONS[n]||ICONS.Circle)+'</svg>';
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7),today=()=>dk(new Date()),nowM=()=>{const d=new Date();return d.getHours()*60+d.getMinutes()};
@@ -781,7 +781,7 @@ function withRoom(b,t,msg,ex,after,back){const d=t.date,go=m=>{commit(b,m,ex);af
   Q={keep(){fin(false)},ok(){fin(true)},back};open(()=>({x:'roomback',h:onlyMl(late)?'That pushes something out':'That would miss a deadline',b:`<p>Making room for ${esc(t.title)} affects what comes after it.</p>${lateH(late)}<p class="hint">You can save it without moving anything. The times will overlap, and you can sort it out yourself.</p>`,f:bt('roomno','Don’t move anything','pr')+bt('roomok','Move them anyway','rd')}))}
 const timeSig=t=>[t.date,t.start,+t.dur,trv(t),!!heldBy(t)].join();
 function saveEdit(scope){const t=E.t;if(t.s0!=null){const o=JSON.parse(E.orig);if(o.start===t.start){t.start=t.s0;E.orig=JSON.stringify({...o,start:t.s0})}delete t.s0;delete t.af}if(E.key&&!scope&&isOne(t)&&!isFree(t)){const o=get(E.key);if(isGuard(o)&&(o.date!==t.date||o.start!==t.start||o.dur!==+t.dur)){const e0=E;askGuard([o],()=>{E=e0;Object.assign(E.t,{date:o.date,start:o.start,dur:o.dur});saveEdit()},()=>{E=e0;Object.assign(E.t,freeUp);saveEdit()},true);return}}if(E.key&&isSet(t)){saveSetEv();return}if(t.demo&&E.was!==t.title&&!PR.n)delete t.demo;if(E.dueAuto){t.title=parseText(t.title,today(),nowM(),true).title;E.dueAuto=false}t.title=t.title.trim()||'Untitled';if(t.start==null&&E.fixAuto)delete t.fixed;t.subs=(t.subs||[]).filter(s=>s.t.trim());if(t.loc&&t.loc.trim())t.loc=t.loc.trim();else delete t.loc;t.dur=Math.max(1,Math.min(1440,+t.dur||30));if(E.tz&&t.date&&t.start!=null){t.tzNote=fm(t.start)+' in '+E.tz.split('/').pop().replace(/_/g,' ');t.tz=E.tz;Object.assign(t,zoneToLocal(t.date,t.start,E.tz))}
-  if(t.repeat&&t.date&&t.repeat.freq==='weekly'&&!t.repeat.days)t.repeat.days=[pd(t.date).getDay()];if(!t.date)delete t.repeat;
+  if(t.repeat&&t.date&&t.repeat.freq==='weekly'&&!t.repeat.days)t.repeat.days=[pd(t.date).getDay()];if(!t.date)delete t.repeat;if(t.repeat&&t.repeat.nth&&!occurs(t,t.date))delete t.repeat.nth;
   if(E.isNew&&isPast(t)&&!t.repeat)t.done=true;
   const shifts=E.isNew||timeSig(t)!==timeSig(JSON.parse(E.orig));if(shifts)t.cut=true;
   const b=new Batch;if(!E.key||!E.key.includes('@')){if(t.repeat&&t.repeat.days&&!t.repeat.days.includes(pd(t.date).getDay())){let d=t.date,i=0;while(!occurs({...t,date:t.date},d)&&i++<400)d=addD(d,1);t.date=d}b.put(t)}
@@ -1258,7 +1258,7 @@ async function feedRun(force){const f=feedGet();if(!f||feedBusy)return;if(!force
   try{const r=await fetch(f.u,{cache:'no-store',credentials:'omit',referrerPolicy:'strict-origin-when-cross-origin'});
     if(!r.ok){f.err=r.status===404?'The file at your calendar link is gone.':r.status===403||r.status===401?'Your calendar link was refused. Ask whoever sent it for a new one.':'Your calendar link didn’t answer just now. Stretch Day will try again.';f.at=Date.now();feedPut(f);if(force)toast(f.err);return}
     const x=await r.text();if(!/BEGIN:VCALENDAR/i.test(x)){f.err='Your calendar link doesn’t hold a calendar.';f.at=Date.now();feedPut(f);if(force)toast(f.err);return}
-    let hh=5381;for(const ch of x.replace(/^DTSTAMP:.*$/gim,''))hh=(hh*33^ch.charCodeAt(0))>>>0;const sig=hh.toString(36);f.at=Date.now();f.err='';
+    let hh=5381;for(const ch of x.replace(/^DTSTAMP:.*$/gim,''))hh=(hh*33^ch.charCodeAt(0))>>>0;const sig='2'+hh.toString(36);f.at=Date.now();f.err='';
     if(sig!==f.sig){await importFiles([{name:'calendar.ics',type:'text/calendar',text:async()=>x}],true);f.sig=sig}else if(force)toast('Your calendar link has no changes');feedPut(f)}
   catch(e){const g=feedGet();if(g){g.err='Stretch Day couldn’t reach your calendar link. It will try again.';g.at=Date.now();feedPut(g)}if(force)toast('Stretch Day couldn’t reach your calendar link. Try again later.')}
   finally{feedBusy=false;if(sheet)paint()}}
@@ -1351,8 +1351,9 @@ function cleanT(t,part){const o={},R=(v,a,b)=>Math.max(a,Math.min(b,Math.round(v
     else if(k==='subs')o.subs=cleanSubs(v);else if(k==='icon')o.icon=Object.prototype.hasOwnProperty.call(ICONS,v)?v:'Circle';else if(k==='color')o.color=R(+v||0,0,8);
     else if(k==='dur'){if(v>0)o.dur=R(+v,1,1440)}else if(k==='energy')o.energy=R(+v||0,-1,3);else if(k==='trav')o.trav=R(+v||0,0,720);else if(k==='dueT'){if(Number.isFinite(v))o.dueT=R(v,0,1440)}
     else if(k==='alerts')o.alerts=(Array.isArray(v)?v:[]).filter(Number.isInteger).slice(0,12);
-    else if(k==='repeat'){if(v&&['daily','weekly','monthly','yearly'].includes(v.freq))o.repeat={freq:v.freq,every:R(+v.every||1,1,99),...(Array.isArray(v.days)?{days:v.days.filter(n=>Number.isInteger(n)&&n>=0&&n<7)}:{}),...(okD(v.until)?{until:v.until}:{})}}
+    else if(k==='repeat'){if(v&&['daily','weekly','monthly','yearly'].includes(v.freq))o.repeat={freq:v.freq,every:R(+v.every||1,1,99),...(Array.isArray(v.days)?{days:v.days.filter(n=>Number.isInteger(n)&&n>=0&&n<7)}:{}),...(okD(v.until)?{until:v.until}:{}),...(Array.isArray(v.nth)?{nth:v.nth.filter(q=>Array.isArray(q)&&Number.isInteger(q[0])&&q[1]>=0&&q[1]<7).slice(0,31).map(q=>[q[0],+q[1]])}:{})}}
     else if(k==='ov'){if(v&&!part)o.ov=Object.fromEntries(Object.entries(v).filter(([d,q])=>okD(d)&&q&&typeof q==='object').map(([d,q])=>[d,cleanT(q,true)]))}
+    else if(k==='fc'){if(v&&typeof v.s==='string'&&/^\w{1,40}$/.test(v.s))o.fc={s:v.s,o:okD(v.o)?v.o:'',k:R(+v.k||0,0,60),...(v.a?{a:1}:{}),...(Array.isArray(v.v)?{v:v.v.filter(okD)}:{}),g:String(v.g||'').slice(0,20)}}
     else if(k==='gq'){if(v&&typeof v==='object')o.gq={by:String(v.by||'family').slice(0,40),date:typeof v.date==='string'&&/^\d{4}-\d\d-\d\d$/.test(v.date)?v.date:null,start:typeof v.start==='number'?R(v.start,0,1439):null,...(v.j?{j:1}:{})}}
     else if(k==='rf'||k==='sent'){if(v&&typeof v==='object')o[k]=Object.fromEntries(Object.entries(v).filter(([a,b])=>/^\w{1,8}$/.test(a)&&typeof b==='string').map(([a,b])=>[a,b.slice(0,80)]))}
     else if(k==='mv'){if(['ask','fix','free'].includes(v))o.mv=v}else if(typeof v==='boolean'||Number.isFinite(v))o[k]=v;
