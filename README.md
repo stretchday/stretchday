@@ -1,0 +1,78 @@
+# Stretch Day
+
+A free and open source day planner that makes it easy to reallocate time when a task runs over, needs longer or ends early.
+
+No account, no ads, no tracking. Tasks stay on your own device.
+
+## The basics
+
+- Lays your day out on a timeline
+- Understands typed entries such as "Gym tomorrow 6pm for 45 min"
+- **Need more time?** Say how much and choose where it comes from. You see before and after, and can undo it
+- **Finished early?** Use the spare time, or keep it free
+- **Day off track?** Replan lines up what's left from now
+- **Tasks scattered?** It offers to close the gaps, in the same order, so you finish earlier or get one long free stretch. Also under Replan
+- **Booked twice?** If two fixed events overlap, the app tells you so you can let the organizer know. Classes come first
+- **Missed something?** Next time you open the app, it asks if you finished, and can move it to later today or tomorrow
+
+## Advanced features
+
+**Adjusting your day**
+- Push later tasks, take time from the next one, spread it out, or finish later
+- Deadlines: changes work around them, and warn you before one would be missed
+- Fixed events never move. Longer tasks pause for them and pick up again afterwards
+- Must-do tasks that are never shortened, and travel time with a time to leave
+- "Out of steam" moves what can wait to a day with room
+
+**Planning ahead**
+- Inbox, repeating tasks, subtasks with times, locations, notes and energy levels
+- Focus timer, week view, and a month view that shows busy days and deadlines
+
+**Calendars and other people**
+- Import calendars from Google, Apple, Outlook and others, with step-by-step help, and choose what can move
+- Paste a whole calendar from a text message: a Stretch Day calendar code carries an .ics file, and “Paste from message” imports it the same way
+- Follow a calendar file kept in Google Drive: paste its link once, and Stretch Day reads it each time it opens. The link stays on that device only
+- Export to your phone's calendar, and save backups
+- Send a task to someone by text or any messaging app, with no accounts or contact list
+
+It also works offline after the first visit.
+
+New here? Tap **Get started** on the first page for a two-minute practice and a short guide. To find them again, tap the question mark.
+
+## Use it on your phone or computer
+
+Stretch Day runs in a web browser, so it works on iPhone, Android, tablets and computers. **Pick one main device:** tasks stay where you add them and don't sync between devices. To switch, use Settings, then "Hand off to another device", and paste the message on the other one. Open the app's address, then add it to your home screen to use it like any other app. In the app, go to Settings and tap "Put it on my phone or computer" for steps that match your device. In short:
+
+- **iPhone or iPad:** in Safari, tap Share, then Add to Home Screen. Do this before adding tasks, because the Home Screen app may keep its own separate storage.
+- **Android:** in Chrome, tap the three-dot menu, then Add to Home screen or Install app.
+- **Computer:** just open the address and bookmark it. In Chrome or Edge, you can also install it from the address bar or menu.
+
+Each device keeps its own tasks. To move them, save a backup in Settings and import it on the other device.
+
+## Good to know
+
+- Stretch Day doesn't send alerts itself. To get them, export your day to your phone's calendar, which can.
+- Clearing cookies and site data erases your tasks. Clearing only cached files does not. Save a backup in Settings now and then.
+- Safari may erase a website's data after about a week without a visit. Adding Stretch Day to your Home Screen or Dock prevents that.
+- Text size follows your device, or choose your own in Settings. The app works with a keyboard and is labeled for screen readers.
+
+## Host your own copy
+
+Put these files on any web host. There is nothing to install or build: `index.html` holds the whole app, in readable code. On GitHub, go to Settings, then Pages, and publish the `main` branch from `/ (root)`.
+
+Edit `config.js` to add a tip link or to point to your source code.
+
+## License
+
+Copyright (C) 2026 Stretch Day contributors.
+
+Free software under the [GNU Affero General Public License v3.0](LICENSE). You can use, study, share and change it. If you share or host a changed version, you must offer its source code under the same license. It comes with no warranty.
+
+Icons and typeface are by others. See [THIRD-PARTY-LICENSES.txt](THIRD-PARTY-LICENSES.txt).
+
+## Security and privacy
+
+- No account, no tracking, no ads, and no server. Tasks stay in the browser on the device.
+- The page may only run its own code and only contact its own address. A Content Security Policy enforces this.
+- Text from imported calendars, backups and messages is cleaned and shown as plain text.
+- Anyone who can unlock the device and open the browser can see the tasks. Backups and handoff messages aren't encrypted.
