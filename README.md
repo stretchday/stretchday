@@ -40,6 +40,7 @@ No account, no ads, no tracking. Tasks stay on your own device.
 - See everyone's day in one list, with shared days and the family calendar combined. The same event shows once, with everyone's names
 - Check off family calendar events for each other, and see who did it
 - Add, change and delete family events in Stretch Day itself. Every year is kept and searchable, deleted events can be brought back, and you can save it all as a calendar file
+- Say who a family event is for, and it goes on their day too. Events that already have your name in the title are pointed out, so you can add them or not
 
 It also works offline after the first visit.
 
