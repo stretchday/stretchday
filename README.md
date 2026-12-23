@@ -36,6 +36,7 @@ No account, no ads, no tracking. Tasks stay on your own device.
 - Send a task to someone by text or any messaging app, with no accounts or contact list
 - Optional sync between your devices, and sharing with family, through a private GitHub repository you own. Everything is encrypted with your own passphrase before it leaves the device
 - Give a family member a task, and it shows up on their day
+- See a shared family calendar as one line at the top of the day. Its events stay off your planner, and never count as clashes, unless you add one
 
 It also works offline after the first visit.
 

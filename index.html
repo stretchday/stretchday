@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-FIBWZUx++Eb6wwImVPqtNCEDoADEIvJcUt/96E5phZg='; style-src 'unsafe-inline'; font-src data:; img-src 'self' data: blob:; connect-src 'self' https://api.github.com https://www.googleapis.com; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'"><meta name="referrer" content="no-referrer"><title>Stretch Day</title>
+<html lang="en"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-NOuUPy+q1wjqWgI9Ygfrq9bQXW120zL1d1mNA4zQD+w='; style-src 'unsafe-inline'; font-src data:; img-src 'self' data: blob:; connect-src 'self' https://api.github.com https://www.googleapis.com; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'"><meta name="referrer" content="no-referrer"><title>Stretch Day</title>
 <meta name="claude:search" content="A visual day planner that lays tasks on a timeline and lets a person reallocate time when a task runs over, needs more time or ends early. It has deadlines that every adjustment respects, an inbox, repeating tasks, replanning, a focus timer, week and month views and calendar export. Blue header, white timeline, colored task shapes. Also called a time-blocking app, daily planner or schedule app. Free and open source.">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="description" content="A free, open source day planner that lets you reallocate time when plans change.">
@@ -62,6 +62,8 @@ aside{display:none;width:320px;flex:none;border-left:1px solid var(--line);overf
 .gap{display:grid;grid-template-columns:calc(54px*var(--fs,1)) 44px 1fr;gap:8px;align-items:center;min-height:38px}.gap::before{content:""}.gap::after{content:"";grid-column:2;grid-row:1;width:2px;height:100%;min-height:30px;justify-self:center;background:repeating-linear-gradient(var(--line) 0 5px,transparent 5px 9px)}.gap button{grid-column:3;font-size:calc(14px*var(--fs,1));color:var(--mute);text-align:left;min-height:38px;display:flex;align-items:center;gap:6px}.gap svg.i{width:16px;height:16px}
 .nl{position:absolute;left:12px;right:12px;height:0;border-top:2px solid var(--act);pointer-events:none;z-index:2}.nl span{position:absolute;left:0;top:-10px;font-size:calc(13px*var(--fs,1));font-weight:500;line-height:calc(18px*var(--fs,1));padding:0 5px;border-radius:9px;background:var(--act);color:#fff}
 .frame .pill{background:var(--soft);color:var(--ink);min-height:40px;padding-top:9px;cursor:pointer}.frame .tx,.frame{min-height:40px}.frame time{padding-top:10px}
+.fcl{display:flex;gap:10px;align-items:center;width:100%;min-height:48px;padding:6px 12px;margin:2px 0 8px;border:1px solid var(--line);border-radius:12px;text-align:left}.fcl .i{width:20px;height:20px;flex:none;color:var(--mute)}.fcl span{min-width:0;flex:1}.fcl b,.fcu b{display:block;font-weight:600;font-size:calc(15px*var(--fs,1))}.fcl small,.fcu small{display:block;color:var(--mute);font-size:calc(14px*var(--fs,1))}.fcl small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.fcu{list-style:none;margin:0;padding:0}.fcu li{padding:12px 0;border-top:1px solid var(--line);display:grid;gap:8px;justify-items:start;overflow-wrap:anywhere}.fcu small.on{color:var(--ink);font-weight:600}.fcq{display:flex;gap:8px;flex-wrap:wrap}
 .alls{display:flex;flex-wrap:wrap;gap:6px;margin:2px 0 8px}.ad{display:flex;align-items:center;background:var(--soft);border-radius:12px;max-width:100%}.ad>button:first-child{padding:0 4px 0 12px;min-height:44px;font-size:calc(15px*var(--fs,1));display:flex;gap:6px;align-items:center;text-align:left}.ad .i{width:18px;height:18px;color:var(--c)}.ad.dn{color:var(--mute);text-decoration:line-through}
 nav{flex:none;display:grid;grid-template-columns:repeat(5,1fr);border-top:1px solid var(--line);background:var(--bg);padding:2px 6px max(2px,env(safe-area-inset-bottom));align-items:center}
 nav button{min-height:52px;display:grid;place-items:center;align-content:center;font-size:calc(13px*var(--fs,1));position:relative}nav .add{width:50px;min-height:50px;height:50px;border-radius:25px;background:var(--act);color:#fff;justify-self:center}
@@ -219,7 +221,8 @@ function occurs(t,d){const r=t.repeat;if(!r)return t.date===d;if(!t.date)return 
   if(r.freq==='weekly'){const days=r.days&&r.days.length?r.days:[a.getDay()];if(!days.includes(b.getDay()))return false;
     return Math.round((diffD(t.date,d)+a.getDay()-b.getDay())/7)%n===0}
   const last=new Date(b.getFullYear(),b.getMonth()+1,0).getDate();
-  if(b.getDate()!==Math.min(a.getDate(),last))return false;
+  if(r.nth){const k=Math.ceil(b.getDate()/7),e=-Math.ceil((last-b.getDate()+1)/7);if(!r.nth.some(([n,w])=>w===b.getDay()&&(!n||n===k||n===e)))return false} /* "second Tuesday" */
+  else if(b.getDate()!==Math.min(a.getDate(),last))return false;
   const m=(b.getFullYear()-a.getFullYear())*12+b.getMonth()-a.getMonth();
   return r.freq==='yearly'?m%(12*n)===0:m%n===0}
 /* A midnight deadline is the end of its day: one minute after 11:59 pm, never the start. */
@@ -379,7 +382,8 @@ function zoneToLocal(date,start,tz){if(!tz)return{date,start};const[y,m,d]=date.
 /* Outlook uses Windows zone names */
 const WINZ={"Dateline":"Etc/GMT+12","Hawaiian":"Pacific/Honolulu","Alaskan":"America/Anchorage","Pacific":"America/Los_Angeles","US Mountain":"America/Phoenix","Mountain":"America/Denver","Central":"America/Chicago","Canada Central":"America/Regina","Central America":"America/Guatemala","Eastern":"America/New_York","US Eastern":"America/Indiana/Indianapolis","Atlantic":"America/Halifax","Newfoundland":"America/St_Johns","SA Pacific":"America/Bogota","E. South America":"America/Sao_Paulo","Argentina":"America/Argentina/Buenos_Aires","GMT":"Europe/London","Greenwich":"Africa/Abidjan","W. Europe":"Europe/Berlin","Romance":"Europe/Paris","Central Europe":"Europe/Budapest","Central European":"Europe/Warsaw","E. Europe":"Europe/Chisinau","FLE":"Europe/Kiev","GTB":"Europe/Bucharest","South Africa":"Africa/Johannesburg","Egypt":"Africa/Cairo","Israel":"Asia/Jerusalem","Turkey":"Europe/Istanbul","Russian":"Europe/Moscow","Arab":"Asia/Riyadh","Arabian":"Asia/Dubai","E. Africa":"Africa/Nairobi","W. Central Africa":"Africa/Lagos","Pakistan":"Asia/Karachi","India":"Asia/Kolkata","Nepal":"Asia/Kathmandu","Bangladesh":"Asia/Dhaka","SE Asia":"Asia/Bangkok","China":"Asia/Shanghai","Singapore":"Asia/Singapore","Taipei":"Asia/Taipei","W. Australia":"Australia/Perth","Tokyo":"Asia/Tokyo","Korea":"Asia/Seoul","Cen. Australia":"Australia/Adelaide","AUS Central":"Australia/Darwin","E. Australia":"Australia/Brisbane","AUS Eastern":"Australia/Sydney","New Zealand":"Pacific/Auckland"};
 const zoneName=n=>{if(!n)return n;const k=n.replace(/ Standard Time$/,'');return k!==n&&WINZ[k]||(n==='UTC'?'UTC':n.replace(/^\/[^/]+\/(?:[^/]*\d[^/]*\/)?(?=[A-Z])/,''))};
-function readIcs(txt){const L=txt.replace(/\r?\n[ \t]/g,'').split(/\r?\n/),ev=[];let c=null,sub=0;
+/* `fam` keeps what the family calendar's list needs: last day, which series a changed day belongs to, and rules like "second Tuesday" */
+function readIcs(txt,fam){const L=txt.replace(/\r?\n[ \t]/g,'').split(/\r?\n/),ev=[];let c=null,sub=0;
   for(const l of L){if(/^BEGIN:VEVENT/i.test(l)){c={ex:[]};continue}if(/^END:VEVENT/i.test(l)){if(c)ev.push(c);c=null;continue}
     if(!c)continue;if(/^BEGIN:/i.test(l)){sub++;continue}if(/^END:/i.test(l)){sub--;continue}if(sub>0)continue;
     const i=l.search(/:(?=(?:[^"]*"[^"]*")*[^"]*$)/);if(i<0)continue;const[n,...ps]=l.slice(0,i).split(';'),v=l.slice(i+1),p={};ps.forEach(q=>{const[a,b]=q.split('=');p[a.toUpperCase()]=(b||'').replace(/"/g,'')});
@@ -392,11 +396,14 @@ function readIcs(txt){const L=txt.replace(/\r?\n[ \t]/g,'').split(/\r?\n/),ev=[]
     else if(N==='X-APPLE-TRAVEL-DURATION'){const m=v.match(/^P(?:(\d+)W)?(?:(\d+)D)?(?:T(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?)?$/);if(m)c.trav=Math.min(720,(+m[1]||0)*10080+(+m[2]||0)*1440+(+m[3]||0)*60+(+m[4]||0)+Math.round((+m[5]||0)/60))}
     else if(N==='RRULE'){const r={};v.split(';').forEach(q=>{const[a,b]=q.split('=');r[a.toUpperCase()]=b});c.r=r}}
   const hash=s=>{let h=5381;for(const ch of s)h=(h*33^ch.charCodeAt(0))>>>0;return h.toString(36)},out=new Map(),odd=[];
-  const base=c=>({title:c.title||'Busy',date:c.s.date,start:c.s.start,dur:c.s.start==null?30:Math.max(5,c.len??(c.e&&c.e.start!=null?diffD(c.s.date,c.e.date)*1440+c.e.start-c.s.start:30)),...(c.loc?{loc:c.loc.replace(/\s*\n\s*/g,', ').trim().slice(0,300)}:{}),notes:(c.notes||'').slice(0,2000),...(c.trav>0&&c.s.start!=null?{trav:c.trav}:{}),fixed:true,icon:'Calendar',color:8,subs:[],ics:true,...(c.fit&&c.s.start==null?{fit:true}:{})});
+  const base=c=>({title:c.title||'Busy',date:c.s.date,start:c.s.start,dur:c.s.start==null?30:Math.max(5,c.len??(c.e&&c.e.start!=null?diffD(c.s.date,c.e.date)*1440+c.e.start-c.s.start:30)),...(c.loc?{loc:c.loc.replace(/\s*\n\s*/g,', ').trim().slice(0,300)}:{}),notes:(c.notes||'').slice(0,2000),...(c.trav>0&&c.s.start!=null?{trav:c.trav}:{}),fixed:true,icon:'Calendar',color:8,subs:[],ics:true,...(c.fit&&c.s.start==null?{fit:true}:{}),...(fam?famX(c):{})});
+  const famX=c=>{let to=c.e?c.e.start?c.e.date:addD(c.e.date,-1):c.s.date;if(to<c.s.date||c.s.start!=null&&(diffD(c.s.date,c.e?c.e.date:c.s.date)*1440+((c.e||c.s).start||0)-c.s.start)<=1440)to=c.s.date;return{...(to>c.s.date?{to}:{}),...(c.rid?{su:'ics'+hash(c.uid||''),rd:c.rid.date}:{})}};
   for(const c of ev){if(!c.s)continue;if(c.rid){odd.push(c);continue}if(c.off)continue;const t={...base(c),id:'ics'+hash(c.uid||c.title+c.s.date+c.s.start)};
     if(c.r){const F={DAILY:'daily',WEEKLY:'weekly',MONTHLY:'monthly',YEARLY:'yearly'}[c.r.FREQ];if(F){t.repeat={freq:F,every:+c.r.INTERVAL||1};
       if(F==='weekly'&&c.r.BYDAY)t.repeat.days=c.r.BYDAY.split(',').map(x=>['SU','MO','TU','WE','TH','FR','SA'].indexOf(x.slice(-2))).filter(x=>x>=0);
       if(c.r.UNTIL)t.repeat.until=c.r.UNTIL.replace(/^(\d{4})(\d\d)(\d\d).*/,'$1-$2-$3');
+      if(fam&&(F==='monthly'||F==='yearly')&&c.r.BYDAY)t.repeat.nth=c.r.BYDAY.split(',').map(x=>[parseInt(x)||+c.r.BYSETPOS||0,['SU','MO','TU','WE','TH','FR','SA'].indexOf(x.slice(-2))]);
+      if(fam&&/T\d{6}Z$/.test(c.r.UNTIL||''))try{const u=c.r.UNTIL;t.repeat.until=zoneToLocal(t.repeat.until,+u.slice(9,11)*60+ +u.slice(11,13),'UTC').date}catch(e){}
       if(c.r.COUNT){let n=+c.r.COUNT,d=t.date,g=0;while(n>0&&g++<4000){if(occurs(t,d)&&--n===0)break;d=addD(d,1)}t.repeat.until=d}
       c.ex.forEach(d=>{(t.ov=t.ov||{})[d]={skip:true}})}}
     out.set(t.id,t)}
@@ -404,7 +411,7 @@ function readIcs(txt){const L=txt.replace(/\r?\n[ \t]/g,'').split(/\r?\n/),ev=[]
   return[...out.values()]}
 
 /* Change these two with each release. They show in Settings, under About. */
-const VERSION='1.52',RELEASED='2026-12-23';
+const VERSION='1.53',RELEASED='2026-12-23';
 const CFG=window.STRETCH||{},$=s=>document.querySelector(s),esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const ic=n=>'<svg class="i" viewBox="0 0 24 24" aria-hidden="true">'+(ICONS[n]||ICONS.Circle)+'</svg>';
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7),today=()=>dk(new Date()),nowM=()=>{const d=new Date();return d.getHours()*60+d.getMinutes()};
@@ -586,6 +593,7 @@ function dayH(){const d=S.date,T=today(),L=day(d),ti=L.filter(t=>t.start!=null),
   if(only){const cur=ti.filter(t=>!t.done&&(t.act||t.start<=n&&endOf(t)>n)),nx=ti.filter(t=>!t.done&&!cur.includes(t)&&leaveAt(t)>=n).sort((a,b)=>a.start-b.start)[0];tiV=[...cur,...(nx?[nx]:[])]}
   const mins=ti.reduce((a,t)=>a+t.dur,0),en=L.reduce((a,t)=>a+(t.energy||0),0);
   let h=`<h1 class="dh" tabindex="-1">${D(d,{weekday:'long',month:'long',day:'numeric',...(d.slice(0,4)!==T.slice(0,4)?{year:'numeric'}:{})})}</h1>`;h+=L.length?`<div class="sum"><span>${pl(L.length,'task')}, ${fd(mins)}${L.some(t=>t.energy)?'':' planned'}</span>${L.some(t=>t.energy)?enBar(en,S.set.eMax):''}</div>`:'';{const fa=famList().length||famNames().length,no=d===T&&ti.length;if(no||fa)h+=`<div class="sum"><span>${only?(tiV.length?'Showing what’s on now and next':'Nothing else planned today'):''}</span><span style="display:flex;gap:14px">${fa?'<button class="lk" data-a="fam">Family</button>':''}${no?`<button class="lk" data-a="nowonly" aria-pressed="${!!only}">${only?'Show my whole day':'Just now and next'}</button>`:''}</span></div>`}
+  h+=fcLine(d);
   if(al.length)h+=`<div class="alls">${al.map(t=>`<div class="ad c${t.color||0} ${t.done?'dn':''}"><button data-a="edit" data-v="${esc(t.key)}">${ic(t.icon)}${esc(t.title)}</button><button class="ck ${t.done?'on':''}" data-a="check" data-v="${esc(t.key)}" aria-label="Mark ${esc(t.title)} done"><i>${ic('Check')}</i></button></div>`).join('')}</div>`;
   const dd=all().filter(t=>!t.kind&&!t.repeat&&!t.done&&t.due===d&&t.date!==d);if(dd.length)h+=`<div class="alls">${dd.map(t=>`<div class="ad c${t.color||0}"><button data-a="edit" data-v="${esc(t.id)}">${ic('Flag')}<span>${esc(t.title)} is due${t.dueT!=null?' at '+fmE(t.dueT):''}<small>${t.date?'Planned for '+dl(t.date):'Not scheduled yet'}</small></span></button></div>`).join('')}</div>`;
   const fr=(m,i,l,x='')=>`<div class="row frame" data-m="${m}"><time>${fm(m)}</time><button class="pill" data-a="settings" aria-label="Change ${l} time">${ic(i)}</button><div class="tx"><b>${l}</b>${x}</div><span></span></div>`;
@@ -1263,7 +1271,7 @@ async function importFiles(list,quiet){const fs=[];for(const f of list){if(/\.zi
   if(!fs.length)return;const ics=[];for(const f of fs){const x=await f.text();if(/BEGIN:VCALENDAR/i.test(x))ics.push([f,x]);else if(fs.length===1)return restore(x);else{toast(f.name+' isn’t a calendar file');return}}
   const b=new Batch,T=addD(today(),-30),PAL=[8,1,2,7,4,6],seen=new Map();all().forEach(t=>t.ics&&t.from&&!seen.has(t.from)&&seen.set(t.from,seen.size));
   for(const[f,x]of ics){const m=x.replace(/\r?\n[ \t]/g,'').match(/^X-WR-CALNAME[^:\r\n]*:(.+)$/im),from=(m?m[1].replace(/\\(.)/g,'$1'):f.name.replace(/\.ics$/i,'')).trim().slice(0,40);if(!seen.has(from))seen.set(from,seen.size);
-    readIcs(x).filter(t=>t.repeat?!t.repeat.until||t.repeat.until>=T:t.date>=T).forEach(t=>{const o=S.tasks.get(t.id);t.from=from;t.color=PAL[seen.get(from)%PAL.length];t.cal=[t.date,t.start,t.dur].join('|');if(o){if(o.mv)t.mv=o.mv;if(isOne(t)&&isFree(o)&&o.cal===t.cal){t.date=o.date;t.start=o.start;t.dur=o.dur}if(o.ov)t.ov={...o.ov,...t.ov};if(o.done)t.done=true;if(o.from)t.color=o.color;t.icon=o.icon;t.fixed=o.fixed;if(o.tu){t.tu=true;t.trav=trv(o)}if(o.energy)t.energy=o.energy;if(o.alerts)t.alerts=o.alerts;if(o.open)t.open=true;if(t.fit&&o.start!=null&&o.cal===t.cal){t.date=o.date;t.start=o.start;t.dur=o.dur}}b.put(t)})}
+    readIcs(x).filter(t=>t.repeat?!t.repeat.until||t.repeat.until>=T:t.date>=T).forEach(t=>{const o=S.tasks.get(t.id);t.from=from;t.own=1;t.color=PAL[seen.get(from)%PAL.length];t.cal=[t.date,t.start,t.dur].join('|');if(o){if(o.mv)t.mv=o.mv;if(isOne(t)&&isFree(o)&&o.cal===t.cal){t.date=o.date;t.start=o.start;t.dur=o.dur}if(o.ov)t.ov={...o.ov,...t.ov};if(o.done)t.done=true;if(o.from)t.color=o.color;t.icon=o.icon;t.fixed=o.fixed;if(o.tu){t.tu=true;t.trav=trv(o)}if(o.energy)t.energy=o.energy;if(o.alerts)t.alerts=o.alerts;if(o.open)t.open=true;if(t.fit&&o.start!=null&&o.cal===t.cal){t.date=o.date;t.start=o.start;t.dur=o.dur}}b.put(t)})}
   /* an all-day item whose calendar asks for it (X-STRETCHDAY-PLACE:FIRST-FREE) goes in the first free time that day, at the usual task length. Past days and full days stay all day. */
   let put=0,full=0;for(const t of[...b.m.values()].filter(t=>t&&t.fit&&t.start==null&&isOne(t)&&!t.done&&t.date>=today()).sort((p,q)=>p.date.localeCompare(q.date))){const d=t.date,dur=S.set.dur||30,
     L=[...timed(d).filter(x=>!b.m.has(x.sid||x.id)),...dayList([...b.m.values()].filter(x=>x&&x!==t),d).filter(x=>x.start!=null)],g=findGap(L,{dur},d===today()?Math.max(nowM(),S.set.dayStart):S.set.dayStart,S.set.dayEnd);
@@ -1479,9 +1487,53 @@ async function syShare(me){const lv=S.set.share||'private',p=`shared/${me}.json`
   if(lv==='private'||!SY.fam){if(SY.shH!==''){const r=await ghGet(p);if(r)await ghDel(p,r.sha);saveSY({shH:''})}return}
   const out=shareOut(lv),h=JSON.stringify(out);if(h===SY.shH)return;const r=await ghGet(p);await ghPut(p,await seal({...out,at:Date.now()},SY.fam,r?b64d(r.data.salt):null),r&&r.sha,'Stretch Day: '+me+' shares');saveSY({shH:h})}
 async function syPrefs(me){if(!SY.fam)return;const v=S.set.gifts||'yes';if(SY.gfH===v)return;const p=`prefs/${me}.json`,r=await ghGet(p);await ghPut(p,await seal({gifts:v},SY.fam,r?b64d(r.data.salt):null),r&&r.sha,'Stretch Day: '+me+' settings');saveSY({gfH:v})}
-/* the family calendar, if someone set up the GitHub job that saves it, encrypted, as cal/family.json */
-async function famCalPull(){if(!SY.fam||!S.set.famCal)return;const r=await ghGet('cal/family.json');if(!r||r.sha===SY.fcSha)return;let o;try{o=await unseal(r.data,SY.fam)}catch(e){return}
-  if(o&&typeof o.ics==='string'&&/BEGIN:VCALENDAR/i.test(o.ics)){await importFiles([{name:'family.ics',type:'text/calendar',text:async()=>o.ics}],true);saveSY({fcSha:r.sha})}}
+/* ---- the family calendar ----
+   If someone set up the GitHub job that saves it, encrypted, as cal/family.json, each device keeps a copy here, apart from the person's tasks.
+   These events are only for looking at: they aren't tasks, so they never clash, fill time, move anything, need ticking off or get shared.
+   "Add to my day" makes a normal calendar event from one. It remembers where it came from (`fc`: series, original date, day of a longer event,
+   a = every time), so it follows later changes on the family calendar. */
+let FC=null,FCQ=null;try{FC=JSON.parse(localStorage.getItem(LS+'-fcal')||'null')}catch(e){}
+const fcSave=v=>{FC=v;try{v?localStorage.setItem(LS+'-fcal',JSON.stringify(v)):localStorage.removeItem(LS+'-fcal')}catch(e){}};
+const fcRoot=e=>e.su||e.id,fcSpan=e=>e.to?Math.min(60,diffD(e.date,e.to)):0,fcId=(e,o,k)=>'fc'+fcRoot(e)+(o?'-'+o.replace(/-/g,''):'')+(k?'_'+k:'');
+/* what's on the family calendar on day d, as {e: event, o: original date in its series, k: day of a longer event} */
+function fcOn(d){if(!FC)return[];const L=[];for(const e of FC.ev)for(let k=0,n=fcSpan(e);k<=n;k++){const b=addD(d,-k);if(e.repeat?occurs(e,b)&&!(e.ov&&e.ov[b]&&e.ov[b].skip):e.date===b)L.push({e,o:e.su?e.rd:e.repeat?b:'',k})}
+  const at=x=>x.k||x.e.start==null?-1:x.e.start;return L.sort((a,b)=>at(a)-at(b)||a.e.title.localeCompare(b.e.title))}
+/* already on this person's day? 'one', 'all' or '' */
+const fcMine=({e,o,k})=>{const m=S.tasks.get('fc'+fcRoot(e));if(S.tasks.get(fcId(e,o,k)))return m&&m.fc&&m.fc.a?'all':'one';return m&&m.fc&&m.fc.a&&!k&&!e.su&&!(m.ov&&m.ov[o]&&m.ov[o].skip)?'all':''};
+const fcOdds=s=>FC.ev.filter(e=>e.su===s);
+function fcTask(e,date,o,k,a){const t={title:e.title,date,start:k?null:e.start,dur:Math.min(e.dur,1440),notes:e.notes||'',...(e.loc?{loc:e.loc}:{}),from:FC.name,...(a&&e.repeat?{repeat:e.repeat,ov:e.ov||{}}:{})};
+  return{...t,cal:[t.date,t.start,t.dur].join('|'),fixed:true,icon:'Calendar',color:8,subs:[],ics:true,id:fcId(e,a&&!e.su?'':o,k),fc:{s:fcRoot(e),o:a&&!e.su?'':o,k,...(a?{a:1}:{}),...(t.ov?{v:Object.keys(t.ov)}:{}),g:cxH(JSON.stringify([t,a&&!e.su?fcOdds(e.id):0]))}}}
+/* what an added event should say now, or null if it's no longer on the family calendar */
+function fcNow({s,o,k,a}){const m=FC.ev.find(e=>e.id===s);if(a&&!o)return m?fcTask(m,m.date,'',0,1):null;const x=o&&FC.ev.find(e=>e.su===s&&e.rd===o);if(x)return k<=fcSpan(x)?fcTask(x,addD(x.date,k),o,k,a):null;
+  if(!m||k>fcSpan(m)||o&&m.repeat&&(!occurs(m,o)||m.ov&&m.ov[o]&&m.ov[o].skip))return null;return fcTask(m,addD(o&&m.repeat?o:m.date,k),o,k,a)}
+/* keep added events in step with the family calendar */
+function fcFollow(){if(!FC)return;const b=new Batch,T=today();let n=0;for(const t of[...S.tasks.values()]){const c=t.fc;if(!c||t.done||(t.repeat?t.repeat.until&&t.repeat.until<T:t.date<T))continue;
+    const m=S.tasks.get('fc'+c.s);if(c.a&&c.o&&m&&m.fc.a&&!FC.ev.some(e=>e.su===c.s&&e.rd===c.o)){b.m.set(t.id,null);n++;continue}
+    const w=fcNow(c);if(!w){if(c.g!=='x'){b.put({...t,from:'No longer on the family calendar',fc:{...c,g:'x'}});n++}continue}
+    if(w.fc.g===c.g)continue;const{fixed,icon,color,subs,ov,...v}=w;b.put({...t,...v,loc:v.loc,...(v.repeat?{ov:{...Object.fromEntries(Object.entries(t.ov||{}).filter(([d,o])=>!((c.v||[]).includes(d)&&o.skip))),...ov}}:{})});n++;if(c.a&&!c.o)fcOdds(c.s).forEach(e=>{if(!S.tasks.get(fcId(e,e.rd,0)))b.put(fcTask(e,e.date,e.rd,0,1))})}
+  if(n)commit(b,pl(n,'event')+' changed on the family calendar')}
+/* earlier versions put every family event on the person's own day. Take those off, but never a calendar they imported themselves. */
+function fcClean(){if(!FC)return;const ids=new Set(FC.ev.map(e=>e.id)),old=t=>t.ics&&!t.fc&&!t.own&&t.from===FC.name,L=[...S.tasks.values()].filter(old);if(!L.some(t=>ids.has(t.id)))return;
+  for(const t of L){tombAdd(t.id);S.tasks.delete(t.id);S.dirty.add(t.id)}if(F&&F.key&&L.some(t=>F.key.split('@')[0]===t.id)){F=null;saveF()}
+  persist();pump();syDirty();render();toast('Family calendar events are off your planner now. '+(S.set.famCal?'They’re listed at the top of each day instead.':''))}
+async function famCalPull(){if(!SY.fam)return;if(S.set.famCal||[...S.tasks.values()].some(t=>t.ics&&!t.own)){const r=await ghGet('cal/family.json');
+    if(!r){if(FC){fcSave(null);render()}return}
+    if(r.sha!==SY.fcSha||!FC){let o;try{o=await unseal(r.data,SY.fam)}catch(e){return}if(!o||typeof o.ics!=='string'||!/BEGIN:VCALENDAR/i.test(o.ics))return;
+      const m=o.ics.replace(/\r?\n[ \t]/g,'').match(/^X-WR-CALNAME[^:\r\n]*:(.+)$/im),T=addD(today(),-30);
+      fcSave({name:(m?m[1].replace(/\\(.)/g,'$1'):'Family calendar').trim().slice(0,40),ev:readIcs(o.ics,true).filter(e=>e.repeat?!e.repeat.until||e.repeat.until>=T:(e.to||e.date)>=T).map(({id,title,date,start,dur,to,loc,notes,repeat,ov,su,rd})=>({id,title,date,start,dur,to,loc,notes,repeat,ov,su,rd}))});saveSY({fcSha:r.sha});fcFollow();render();if(sheet===fcH)paint()}}
+  fcClean()}
+/* one line at the top of the day, and the list it opens */
+function fcLine(d){if(!S.set.famCal||!FC||PR.n)return'';const L=fcOn(d);if(!L.length)return'';const n=d===today()?nowM():-1,x=L.find(x=>x.k||x.e.start==null||x.e.start+x.e.dur>n);
+  return`<button class="fcl" data-a="fc">${ic('Calendar')}<span><b>Family: ${pl(L.length,'event')}</b>${x?`<small>${x.k||x.e.start==null?'':fm(x.e.start)+' '}${esc(x.e.title)}</small>`:'<small>All finished for today</small>'}</span></button>`}
+function fcH(){const d=S.date,L=fcOn(d);return{h:'Family calendar, '+dname(d),b:`<p class="hint">These are for looking at. They don’t take up time on your day unless you add them.</p>${L.length?`<ul class="fcu">${L.map(x=>{const{e,o,k}=x,v=[e.id,o,k].join('|'),me=fcMine(x),n=fcSpan(e),q=FCQ===v,ser=e.repeat&&!k&&!n;
+    return`<li><div><small>${k||e.start==null?'All day':fm(e.start)+(n?'':' to '+fm(e.start+e.dur))}${n?`, day ${k+1} of ${n+1}`:''}</small><b>${esc(e.title)}</b>${e.loc?`<small>${esc(e.loc)}</small>`:''}${me?'<small class="on">On your day</small>':''}</div>
+      ${q?`<div class="fcq">${bt(me?'fcoff':'fcadd','Just this one','','',v+'|one',e.title)}${bt(me?'fcoff':'fcadd','Every time','','',v+'|all',e.title)}</div>`:me?bt(me==='all'?'fcask':'fcoff','Remove from my day','','',me==='all'?v:v+'|one',e.title):bt(ser?'fcask':'fcadd','Add to my day','','Plus',ser?v:v+'|one',e.title)}</li>`}).join('')}</ul>`:'<p>Nothing on the family calendar.</p>'}`,f:bt('close','Back to my day','pr')}}
+function fcGo(v,add){const[id,o,k,w]=v.split('|'),e=FC&&FC.ev.find(x=>x.id===id);if(!e)return;const b=new Batch,s=fcRoot(e),all=w==='all',mine=[...S.tasks.values()].filter(t=>t.fc&&t.fc.s===s);
+  if(add){if(all){mine.forEach(t=>b.m.set(t.id,null));b.put(fcTask(e,e.date,'',0,1));fcOdds(s).forEach(x=>b.put(fcTask(x,x.date,x.rd,0,1)))}
+    else{const m=S.tasks.get('fc'+s);if(m&&m.fc.a&&!e.su&&+k===0&&o){const c=copy(m);delete c.ov[o];b.put(c)}else b.put(fcTask(e,addD(e.su||!e.repeat?e.date:o,+k),o,+k))}}
+  else if(all)mine.forEach(t=>b.m.set(t.id,null));
+  else{const t=S.tasks.get(fcId(e,o,+k));if(t)b.m.set(t.id,null);else b.ov('fc'+s,o,{skip:true})}
+  FCQ=null;commit(b,(add?'Added to your ':'Removed from your ')+(all?'days':'day'));paint()}
 /* ---- if someone forgets their passphrase ----
    recover/<name>.json can hold their passphrase twice, each copy locked differently, and only if they chose it:
    code: locked with a personal recovery code that only they keep (6 random words);
@@ -1547,7 +1599,7 @@ function syncH(){const sec=hosted?(S.tasks.get('syncsec')||{}):SY,nm=`<div class
     ${nm}<div class="f"><label for="sy-r">Repository</label><input id="sy-r" autocomplete="off" autocapitalize="off" spellcheck="false" value="${esc(SY.repo||'')}" placeholder="owner/family-sync"></div>${pw('sy-t','Key','The fine-grained token. It stays on this device.',SY.token)}
     ${pw('sy-p','Your passphrase','Scrambles your tasks. Use the same one on all your devices.',SY.pass)}<p class="hint"><button class="lk" data-a="rcforgot">Forgot your passphrase?</button></p>${pw('sy-f','Family passphrase (optional)','Needed to share with family or see their days.',SY.fam)}${SY.err?`<p class="wn">${esc(SY.err)}</p>`:''}`,f:bt('settings','Back')+bt('syon','Turn on sync','pr')};
   return{x:'settings',h:'Sync and family sharing',b:`<p>${syBusy?'Syncing…':SY.err?'':'Synced '+ago(SY.at)+'.'} Your tasks sync with <b>${esc(SY.repo)}</b> as <b>${esc(S.set.syName)}</b>.</p>${SY.err?`<p class="wn">${esc(SY.err)}</p>`:''}${bt('sysync','Sync now','','RefreshCw')}
-    ${SY.fam?shareSeg()+giftSeg()+`<div class="f">${tog('syfc','Add the family calendar to my days',S.set.famCal)}<p class="hint">Works once someone sets up the family calendar in your repository.</p></div>`:`${pw('sy-f','Family passphrase','Add it to share with family or see their days.','')}${bt('syfam','Save family passphrase')}`}
+    ${SY.fam?shareSeg()+giftSeg()+`<div class="f">${tog('syfc','Show the family calendar',S.set.famCal)}<p class="hint">Adds a line at the top of each day that opens the family’s events. They stay off your planner unless you tap “Add to my day”. Works once someone sets up the family calendar in your repository.</p></div>`:`${pw('sy-f','Family passphrase','Add it to share with family or see their days.','')}${bt('syfam','Save family passphrase')}`}
     ${rcH()}
     <p class="hint">The key and passphrases are kept only on this device. Anyone who can use this browser could find them, so keep your phone locked.</p>${bt('syoff','Turn off sync on this device','rd')}`,f:bt('settings','Back')}}
 function famH(){const d=S.date,P=famList(),N=famNames(),ppl=[...N];P.forEach(p=>{if(!ppl.some(n=>n.slug===sySlug(p.name)))ppl.push({slug:sySlug(p.name),name:p.name})});
@@ -1581,9 +1633,9 @@ Object.assign(X,{sync:()=>open(syncH),fam:()=>open(famH),famv:v=>{FV=v;paint()},
     const res=await gvSend(t);if(!res)return;if(res.me){const m=cleanT({...t,id:uid(),at:Date.now(),done:false,fixed:true,notes:`With ${andL(res.others)}.`});if(m)store(m.id,m);render()}close();toast(res.msg)},
   gvwho:v=>{const i=dlg().querySelector('#gv-t');if(i)GV.text=i.value;GV.to.has(v)?GV.to.delete(v):GV.to.add(v);paint();const h=dlg().querySelector('#gv-h');if(h)h.textContent=gvHint(GV.text)},
   give:()=>{const t=E&&E.t;if(!t||E.isNew)return;GV={slug:null,key:t.key||t.id,to:new Set(gvPeople().length===1?[gvPeople()[0].slug]:[])};open(givePickH)},
-  gvsend:async()=>{const t=get(GV.key);if(!t)return;const res=await gvSend(t);if(!res)return;const b=new Batch;if(res.me)b.put({...copy(S.tasks.get(t.id)),fixed:true,notes:`With ${andL(res.others)}.`+(t.notes?'\n'+t.notes:'')});else b.del(GV.key);close();commit(b,res.msg)},syon:syOnNow,sysync:()=>{syRun();paint()},syoff:()=>{saveSY({token:'',pass:'',fam:'',at:0,err:'',shH:undefined});FAM=[];try{localStorage.removeItem(LS+'-fam')}catch(e){}paint();render();toast('Sync is off on this device. Your tasks stay here.')},
+  gvsend:async()=>{const t=get(GV.key);if(!t)return;const res=await gvSend(t);if(!res)return;const b=new Batch;if(res.me)b.put({...copy(S.tasks.get(t.id)),fixed:true,notes:`With ${andL(res.others)}.`+(t.notes?'\n'+t.notes:'')});else b.del(GV.key);close();commit(b,res.msg)},syon:syOnNow,sysync:()=>{syRun();paint()},syoff:()=>{saveSY({token:'',pass:'',fam:'',at:0,err:'',shH:undefined});FAM=[];fcSave(null);try{localStorage.removeItem(LS+'-fam')}catch(e){}paint();render();toast('Sync is off on this device. Your tasks stay here.')},
   syshare:v=>{saveSet({share:v});syPaint();syDirty()},sygen:v=>{const e=dlg().querySelector('#'+v);if(!e)return;e.type='text';e.value=pwNew();e.focus();toast('Save it somewhere safe. You’ll need it on your other devices.',[['Copy',()=>X.sycopy(v)]])},
-  sycopy:v=>{const e=dlg().querySelector('#'+v);if(!e||!e.value){toast('Type or suggest a passphrase first');return}e.type='text';const ok=()=>toast('Copied. Paste it into your password manager or notes.'),no=()=>{e.focus();e.select();toast('Couldn’t copy here. It’s selected, so copy it yourself.')};try{navigator.clipboard.writeText(e.value).then(ok,no)}catch(x){no()}},syfc:()=>{saveSet({famCal:!S.set.famCal});saveSY({fcSha:''});syPaint();if(S.set.famCal)syRun()},rcnew:async()=>{const me=sySlug(S.set.syName);RCN=pwNew(6);toast('Saving…');try{if(!await rcWrite(me,SY.pass,{code:RCN}))throw 0;RC.code=true;open(rcCodeH)}catch(e){RCN='';toast('That didn’t save. Check your connection and try again.')}},
+  sycopy:v=>{const e=dlg().querySelector('#'+v);if(!e||!e.value){toast('Type or suggest a passphrase first');return}e.type='text';const ok=()=>toast('Copied. Paste it into your password manager or notes.'),no=()=>{e.focus();e.select();toast('Couldn’t copy here. It’s selected, so copy it yourself.')};try{navigator.clipboard.writeText(e.value).then(ok,no)}catch(x){no()}},syfc:()=>{saveSet({famCal:!S.set.famCal});saveSY({fcSha:''});syPaint();render();if(S.set.famCal)syRun()},fc:()=>{FCQ=null;open(fcH)},fcask:v=>{FCQ=v;paint()},fcadd:v=>fcGo(v,true),fcoff:v=>fcGo(v,false),rcnew:async()=>{const me=sySlug(S.set.syName);RCN=pwNew(6);toast('Saving…');try{if(!await rcWrite(me,SY.pass,{code:RCN}))throw 0;RC.code=true;open(rcCodeH)}catch(e){RCN='';toast('That didn’t save. Check your connection and try again.')}},
   rcadm:async()=>{const me=sySlug(S.set.syName),on=!RC.admin;try{if(!await rcWrite(me,SY.pass,{admin:on}))throw 0;RC.admin=on;paint();toast(on?'The family administrator can now reset your passphrase':'Family recovery is off for you')}catch(e){toast('That didn’t save. Check your connection and try again.')}},
   rcsetup:()=>open(rcSetupH),
   rcmake:async()=>{const a=(dlg().querySelector('#rc-a')||{}).value?.trim()||'';if(!pwOk(a)){toast(PWM);return}if(a===SY.pass||a===SY.fam){toast('Use a passphrase you don’t use anywhere else');return}
