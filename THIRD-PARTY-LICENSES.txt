@@ -111,3 +111,17 @@ INCLUDING ANY GENERAL, SPECIAL, INDIRECT, INCIDENTAL, OR CONSEQUENTIAL
 DAMAGES, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
 FROM, OUT OF THE USE OR INABILITY TO USE THE FONT SOFTWARE OR FROM
 OTHER DEALINGS IN THE FONT SOFTWARE.
+
+------------------------------------------------------------------------
+
+Passphrase word list
+
+The words that "Suggest one" picks from are 2,048 words chosen from the
+EFF Long Wordlist, by the Electronic Frontier Foundation:
+https://www.eff.org/dice
+Licensed under the Creative Commons Attribution 3.0 United States license:
+https://creativecommons.org/licenses/by/3.0/us/
+Changes: only words of 4 to 7 letters were kept, about 2,000 of them were
+taken, and words that could be awkward in a family passphrase (medical,
+religious, brand and unkind words, for example) were swapped for plain
+ones, some not from the EFF list.

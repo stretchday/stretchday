@@ -34,6 +34,8 @@ No account, no ads, no tracking. Tasks stay on your own device.
 - Follow a calendar file kept in Google Drive: paste its link once, and Stretch Day reads it each time it opens. The link stays on that device only
 - Export to your phone's calendar, and save backups
 - Send a task to someone by text or any messaging app, with no accounts or contact list
+- Optional sync between your devices, and sharing with family, through a private GitHub repository you own. Everything is encrypted with your own passphrase before it leaves the device
+- Give a family member a task, and it shows up on their day
 
 It also works offline after the first visit.
 
@@ -72,7 +74,9 @@ Icons and typeface are by others. See [THIRD-PARTY-LICENSES.txt](THIRD-PARTY-LIC
 
 ## Security and privacy
 
-- No account, no tracking, no ads, and no server. Tasks stay in the browser on the device.
-- The page may only run its own code and only contact its own address. A Content Security Policy enforces this.
+- No account, no tracking, no ads, and no server. Tasks stay in the browser on the device, unless you turn on sync.
+- The page may only run its own code. It may only contact its own address, GitHub (only if you turn on sync) and Google Drive (only if you add a calendar link). A Content Security Policy enforces this.
+- Sync is optional. Your tasks are encrypted on your device with your passphrase before they go to your own private GitHub repository. Anything you share with family is encrypted with a family passphrase. The GitHub key and the passphrases stay on your device and are never sent anywhere, except the key, which goes only to GitHub.
+- A calendar link reads a calendar file that anyone with the link can open. It isn't encrypted, so keep the link private.
 - Text from imported calendars, backups and messages is cleaned and shown as plain text.
-- Anyone who can unlock the device and open the browser can see the tasks. Backups and handoff messages aren't encrypted.
+- Anyone who can unlock the device and open the browser can see the tasks. Backups, handoff messages and pasted calendar codes aren't encrypted. Backups never include the sync key or passphrases.
