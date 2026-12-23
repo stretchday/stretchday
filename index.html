@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-RlOVpd5pmUNjG1ifdutotApezv+GDArkdrVp+zxio70='; style-src 'unsafe-inline'; font-src data:; img-src 'self' data: blob:; connect-src 'self' https://api.github.com https://www.googleapis.com; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'"><meta name="referrer" content="no-referrer"><title>Stretch Day</title>
+<html lang="en"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-IGHAZwq/PuJ8eoP9M9kRCQYJLONmq23hElz+2tzcR/E='; style-src 'unsafe-inline'; font-src data:; img-src 'self' data: blob:; connect-src 'self' https://api.github.com https://www.googleapis.com; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'"><meta name="referrer" content="no-referrer"><title>Stretch Day</title>
 <meta name="claude:search" content="A visual day planner that lays tasks on a timeline and lets a person reallocate time when a task runs over, needs more time or ends early. It has deadlines that every adjustment respects, an inbox, repeating tasks, replanning, a focus timer, week and month views and calendar export. Blue header, white timeline, colored task shapes. Also called a time-blocking app, daily planner or schedule app. Free and open source.">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="description" content="A free, open source day planner that lets you reallocate time when plans change.">
@@ -411,7 +411,7 @@ function readIcs(txt,fam){const L=txt.replace(/\r?\n[ \t]/g,'').split(/\r?\n/),e
   return[...out.values()]}
 
 /* Change these two with each release. They show in Settings, under About. */
-const VERSION='1.58.3',RELEASED='2026-12-23';
+const VERSION='1.58.4',RELEASED='2026-12-23';
 const CFG=window.STRETCH||{},$=s=>document.querySelector(s),esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const ic=n=>'<svg class="i" viewBox="0 0 24 24" aria-hidden="true">'+(ICONS[n]||ICONS.Circle)+'</svg>';
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7),today=()=>dk(new Date()),nowM=()=>{const d=new Date();return d.getHours()*60+d.getMinutes()};
@@ -1464,7 +1464,10 @@ const gh=(path,o={})=>fetch(`https://api.github.com/repos/${SY.repo}${path}`,{ca
 const ghErr=r=>({st:r.status});
 async function ghGet(p){const r=await gh('/contents/'+p);if(r.status===404)return null;if(!r.ok)throw ghErr(r);const j=await r.json();if(!j.content&&j.size){const w=await gh('/contents/'+p,{raw:1});if(!w.ok)throw ghErr(w);return{sha:j.sha,data:await w.json()}}return{sha:j.sha,data:JSON.parse(new TextDecoder().decode(b64d(j.content.replace(/\s/g,''))))}}
 async function ghPut(p,data,sha,message){const r=await gh('/contents/'+p,{method:'PUT',body:JSON.stringify({message,content:b64e(new TextEncoder().encode(JSON.stringify(data))),...(sha?{sha}:{})})});if(r.status===409||r.status===422)return false;if(!r.ok)throw ghErr(r);return true}
-async function ghDel(p,sha){const r=await gh('/contents/'+p,{method:'DELETE',body:JSON.stringify({message:'Stretch Day: stop sharing',sha})});if(!r.ok&&r.status!==404&&r.status!==409)throw ghErr(r)}
+/* GitHub refuses a save when another one lands at the same moment (409), so these try again and never count a refused one as done */
+const syPause=n=>new Promise(f=>setTimeout(f,300*(n+1)+Math.random()*300));
+async function ghDel(p,sha){for(let n=0;n<4;n++){const r=await gh('/contents/'+p,{method:'DELETE',body:JSON.stringify({message:'Stretch Day: stop sharing',sha})});if(r.ok||r.status===404)return true;if(r.status!==409&&r.status!==422)throw ghErr(r);await syPause(n);const g=await ghGet(p);if(!g)return true;sha=g.sha}throw{st:409}}
+async function ghKeep(p,o,message){for(let n=0;n<4;n++){const r=await ghGet(p);if(await ghPut(p,await seal(o,SY.fam,r?b64d(r.data.salt):null),r&&r.sha,message))return true;await syPause(n)}return false}
 async function ghList(dir){const r=await gh('/contents/'+dir);if(r.status===404)return[];if(!r.ok)throw ghErr(r);return(await r.json()).filter(x=>x.type==='file'&&/\.json$/.test(x.name)).map(x=>x.name)}
 /* ---- what someone shares: their next month, with titles or just busy times ---- */
 const dayOut=(t,lv)=>{const c=lv==='full'&&t.fc?{c:[t.fc.s,t.repeat?t.date:t.fc.o,t.fc.k].join('|')}:{};return t.start==null?(lv==='full'?{s:null,t:t.title,...c}:null):{s:t.start,e:endOf(t),...(lv==='full'?{t:t.title,...(t.fixed?{f:1}:{}),...(t.done?{x:1}:{}),...c}:{})}};
@@ -1483,6 +1486,7 @@ const syWho=me=>SY.repo+'|'+me;
 function syJoin(me,R){if(SY.was===syWho(me))return;const q=(R.docs||{}).settings;if(SY.join===syWho(me)){if(q){S.tasks.set('settings',{...q,...(sySlug(q.syName)===me?{}:{syName:S.set.syName})});S.dirty.add('settings');readSet();persist();pump();render()}else saveSet({})}
   saveSY({was:syWho(me),join:''})}
 async function syRun(){if(!syOn()||PR.n)return;if(syBusy){syAgain=syAgain||true;return}syBusy=true;syWait=false;syAt=Date.now();
+  if(!SY.fx)saveSY({shH:undefined,gfH:undefined,fx:1}); /* once: versions before 1.58.4 could miss a refused save, so send these again */
   try{const me=sySlug(S.set.syName),path=`people/${me}.json`;
     for(let n=0;n<4;n++){const rem=await ghGet(path),R=rem?await unseal(rem.data,SY.pass):{docs:{},z:{}};syJoin(me,R);syApply(syMerge(syLocal(),R));const out=syLocal();
       if(rem&&sySame(out,R))break;if(await ghPut(path,await seal(out,SY.pass,rem?b64d(rem.data.salt):null),rem&&rem.sha,'Stretch Day: '+me))break}
@@ -1493,8 +1497,8 @@ async function syRun(){if(!syOn()||PR.n)return;if(syBusy){syAgain=syAgain||true;
 function syNow(){if(!syOn()){syDirty();return}clearTimeout(syT);syT=0;if(syBusy)syAgain='now';else syRun();if(sheet===syncH)syPaint()}
 async function syShare(me){const lv=S.set.share||'private',p=`shared/${me}.json`;
   if(lv==='private'||!SY.fam){if(SY.shH!==''){const r=await ghGet(p);if(r)await ghDel(p,r.sha);saveSY({shH:''})}return}
-  const out=shareOut(lv),h=JSON.stringify(out);if(h===SY.shH)return;const r=await ghGet(p);await ghPut(p,await seal({...out,at:Date.now()},SY.fam,r?b64d(r.data.salt):null),r&&r.sha,'Stretch Day: '+me+' shares');saveSY({shH:h})}
-async function syPrefs(me){if(!SY.fam)return;const o={gifts:S.set.gifts||'yes',...(S.set.aka?{aka:S.set.aka}:{})},v=JSON.stringify(o);if(SY.gfH===v)return;const p=`prefs/${me}.json`,r=await ghGet(p);await ghPut(p,await seal(o,SY.fam,r?b64d(r.data.salt):null),r&&r.sha,'Stretch Day: '+me+' settings');saveSY({gfH:v})}
+  const out=shareOut(lv),h=JSON.stringify(out);if(h===SY.shH)return;if(await ghKeep(p,{...out,at:Date.now()},'Stretch Day: '+me+' shares'))saveSY({shH:h})}
+async function syPrefs(me){if(!SY.fam)return;const o={gifts:S.set.gifts||'yes',...(S.set.aka?{aka:S.set.aka}:{})},v=JSON.stringify(o);if(SY.gfH===v)return;if(await ghKeep(`prefs/${me}.json`,o,'Stretch Day: '+me+' settings'))saveSY({gfH:v})}
 /* ---- the family calendar ----
    If someone set up the GitHub job that saves it, encrypted, as cal/family.json, each device keeps a copy here, apart from the person's tasks.
    These events are only for looking at: they aren't tasks, so they never clash, fill time, move anything, need ticking off or get shared.
