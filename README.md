@@ -38,6 +38,7 @@ No account, no ads, no tracking. Tasks stay on your own device.
 - Give a family member a task, and it shows up on their day
 - See a shared family calendar as one line at the top of the day. Its events stay off your planner, and never count as clashes, unless you add one
 - See everyone's day in one list, with shared days and the family calendar combined. The same event shows once, with everyone's names
+- Check off family calendar events for each other, and see who did it
 
 It also works offline after the first visit.
 
