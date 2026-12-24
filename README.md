@@ -25,7 +25,7 @@ No account, no ads, no tracking. Tasks stay on your own device.
 
 **Planning ahead**
 - Inbox, repeating tasks, subtasks with times, locations, notes and energy levels
-- Focus timer, week view, and a month view that shows busy days and deadlines
+- Timer for one task, week view, and a month view that shows busy days and deadlines
 
 **Calendars and other people**
 - Import calendars from Google, Apple, Outlook and others, with step-by-step help, and choose what can move
