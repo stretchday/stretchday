@@ -7,7 +7,7 @@ No account, no ads, no tracking. Tasks stay on your own device.
 ## The basics
 
 - Lays your day out on a timeline
-- Type a task in the box at the bottom, such as "Gym tomorrow 6pm for 45 min", and press Enter. With no time, it goes in your next free time. Several lines add several tasks
+- Tap + and type a task, such as "Gym tomorrow 6pm for 45 min", then press Enter. With no time, it goes in your next free time, or tap Move to Inbox to save it for later. Several lines add several tasks. If you share with family, "Take out trash for Sam" opens a screen to give Sam the task
 - **Need more time?** Say how much. It picks where the time comes from, and you can change that. You see before and after, and can undo it
 - **Finished early?** Use the spare time, or keep it free
 - **Day off track?** Adjust my day suggests the simplest fix, such as closing gaps, starting now, or keeping what fits and moving the rest
