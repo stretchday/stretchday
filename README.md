@@ -8,10 +8,10 @@ No account, no ads, no tracking. Tasks stay on your own device.
 
 - Lays your day out on a timeline
 - Type a task in the box at the bottom, such as "Gym tomorrow 6pm for 45 min", and press Enter. With no time, it goes in your next free time. Several lines add several tasks
-- **Need more time?** Say how much and choose where it comes from. You see before and after, and can undo it
+- **Need more time?** Say how much. It picks where the time comes from, and you can change that. You see before and after, and can undo it
 - **Finished early?** Use the spare time, or keep it free
-- **Day off track?** Replan lines up what's left from now
-- **Tasks scattered?** It offers to close the gaps, in the same order, so you finish earlier or get one long free stretch. Also under Replan
+- **Day off track?** Fix my day suggests the simplest fix, such as closing gaps, starting now, or keeping what fits and moving the rest
+- **Tasks scattered?** It offers to close the gaps, in the same order, so you finish earlier or get one long free stretch. Also under Fix my day
 - **Booked twice?** If two fixed events overlap, the app tells you so you can let the organizer know. Classes come first
 - **Missed something?** Next time you open the app, it moves unfinished tasks to your next free time and tells you what moved. Tap Okay or Undo. Fixed events are never moved
 
@@ -32,8 +32,8 @@ No account, no ads, no tracking. Tasks stay on your own device.
 - Import calendars from Google, Apple, Outlook and others, with step-by-step help, and choose what can move
 - Paste a whole calendar from a text message: a Stretch Day calendar code carries an .ics file, and “Paste from message” imports it the same way
 - Follow a calendar file kept in Google Drive: paste its link once, and Stretch Day reads it each time it opens. The link stays on that device only
-- Export to your phone's calendar, and save backups
-- Optional reminders on your phone for meetings, deadlines and a daily look at your day, even when the app is closed. They need family sync and [a small free service you run yourself](reminders/). It can see when a reminder is due, but not what it says
+- Save backups
+- Optional reminders on your phone for meetings, deadlines and a daily look at your day, even when the app is closed. They need family sync and [a small free service you run yourself](reminders/). It can see when a reminder is due, but not what it says. Without it, you can add reminders to your phone's calendar yourself. Either way, each task has a Remind me switch once reminders are set up
 - Send a task to someone by text or any messaging app, with no accounts or contact list
 - Optional sync between your devices, and sharing with family, through a private GitHub repository you own. Everything is encrypted with your own passphrase before it leaves the device
 - Give a family member a task, and it shows up on their day
