@@ -10,8 +10,7 @@ No account, no ads, no tracking. Tasks stay on your own device.
 - Type a task in the box at the bottom, such as "Gym tomorrow 6pm for 45 min", and press Enter. With no time, it goes in your next free time. Several lines add several tasks
 - **Need more time?** Say how much. It picks where the time comes from, and you can change that. You see before and after, and can undo it
 - **Finished early?** Use the spare time, or keep it free
-- **Day off track?** Fix my day suggests the simplest fix, such as closing gaps, starting now, or keeping what fits and moving the rest
-- **Tasks scattered?** It offers to close the gaps, in the same order, so you finish earlier or get one long free stretch. Also under Fix my day
+- **Day off track?** Adjust my day suggests the simplest fix, such as closing gaps, starting now, or keeping what fits and moving the rest
 - **Booked twice?** If two fixed events overlap, the app tells you so you can let the organizer know. Classes come first
 - **Missed something?** Next time you open the app, it moves unfinished tasks to your next free time and tells you what moved. Tap Okay or Undo. Fixed events are never moved
 
@@ -21,7 +20,7 @@ No account, no ads, no tracking. Tasks stay on your own device.
 - Push later tasks, take time from the next one, spread it out, or finish later
 - Deadlines: changes work around them, and warn you before one would be missed
 - Fixed events never move. Longer tasks pause for them and pick up again afterwards
-- Must-do tasks that are never shortened, and travel time with a time to leave
+- Tasks you can keep from being shortened or split, and travel time with a time to leave
 - "Out of steam" moves what can wait to a day with room
 
 **Planning ahead**
