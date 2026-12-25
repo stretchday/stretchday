@@ -42,6 +42,7 @@ No account, no ads, no tracking. Tasks stay on your own device unless you turn o
 - Send a task to someone by text or any messaging app, with no accounts or contact list
 - Optional sync between your devices, and sharing with family, through a private GitHub repository you own. Everything is encrypted with your own passphrase before it leaves the device
 - Give a family member a task, and it shows up on their day
+- See whether they took it and when it's planned, under Family, then Tasks you gave. Giving the same task twice asks first, and once a day Stretch Day tells you if one was turned down, has no answer or has no day
 - See a shared family calendar as one line at the top of the day. Its events stay off your planner, and never count as clashes, unless you add one
 - See everyone's day in one list, with shared days and the family calendar combined. The same event shows once, with everyone's names
 - Check off family calendar events for each other, and see who did it. Checking off your own copy counts too
