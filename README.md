@@ -11,6 +11,8 @@ No account, no ads, no tracking. Tasks stay on your own device unless you turn o
 - Tap + and type a task, such as "Gym tomorrow 6pm for 45 min" or "Dentist Jan 5 3pm", then press Enter. With no time, it goes in your next free time, or tap Move to Inbox to save it for later. Several lines add several tasks. For something that repeats, type the days, such as "Class MWF 9am" or "Meeting every other Tuesday 2pm". "Conference Jan 3-5" covers all three days. If it can't read a date or time, it says so instead of guessing. If you share with family, "Take out trash for Sam" opens a screen to give Sam the task
 - Tap the magnifying glass to find a task on any day, in your Inbox or on the family calendar
 - **Appointments stay put.** Meetings, appointments, classes and other standing events are fixed at their times and show a lock. Everything else can move when your day changes, even if you gave it a time. After you add something with a time, the message says which it is, and one tap switches it. This works from the words in the title, with no AI
+- **Settings are in short groups.** Each one shows your current choices, and opens when you tap it
+- To copy a day to another day, or share it as text, tap "Copy or share this day" at the end of the day
 - Under each task, an arrow moves it and an X deletes it. Both ask first
 - **Need more time?** When a task's time runs out, say how much more. It picks where the time comes from, and you can change that. You see before and after, and can undo it
 - **Finished early?** Use the spare time, or keep it free
@@ -46,13 +48,13 @@ No account, no ads, no tracking. Tasks stay on your own device unless you turn o
 - Choose who in the family can move or delete events that others added. Everyone else can add events, check them off and change only their own
 - Say who a family event is for. Their name goes in front of it, and it goes on their day too. Events that already have your name in the title are pointed out, so you can add them or not
 
-It also works offline after the first visit, and updates itself when you're not in the middle of something.
+It also works offline after the first visit, and updates itself when you're not in the middle of something. If it can't, an Update button appears at the top.
 
 New here? Tap **Get started** on the first page for a two-minute practice and a short guide. To find them again, open Settings and tap How to use Stretch Day.
 
 ## Use it on your phone or computer
 
-Stretch Day runs in a web browser, so it works on iPhone, Android, tablets and computers. **Without sync, pick one main device,** because tasks stay where you add them. To switch, use Settings, then "Hand off to another device", and paste the message on the other one. Open the app's address, then add it to your home screen to use it like any other app. In the app, go to Settings and tap "Put it on my phone or computer" for steps that match your device. In short:
+Stretch Day runs in a web browser, so it works on iPhone, Android, tablets and computers. **Without sync, pick one main device,** because tasks stay where you add them. To switch, use Settings, Devices and family, then "Hand off to another device", and paste the message on the other one. Open the app's address, then add it to your home screen to use it like any other app. In the app, go to Settings and tap "Put it on my phone or computer" for steps that match your device. In short:
 
 - **iPhone or iPad:** in Safari, tap Share, then Add to Home Screen. Do this before adding tasks, because the Home Screen app may keep its own separate storage.
 - **Android:** in Chrome, tap the three-dot menu, then Add to Home screen or Install app.
@@ -60,11 +62,11 @@ Stretch Day runs in a web browser, so it works on iPhone, Android, tablets and c
 
 ## Good to know
 
-- Reminders are off until you set them up in Settings. If you can't miss something, set an alarm on your phone.
-- Clearing cookies and site data erases your tasks on that device. Clearing only cached files does not. Without sync, save a backup in Settings now and then.
+- Reminders are off until you set them up in Settings, under Timer and reminders. If you can't miss something, set an alarm on your phone.
+- Clearing cookies and site data erases your tasks on that device. Clearing only cached files does not. Without sync, save a backup now and then, in Settings under Calendars and backup.
 - Undo is cleared when you close the app.
 - Safari may erase a website's data after about a week without a visit. Adding Stretch Day to your Home Screen or Dock prevents that.
-- Text size follows your device, or choose your own in Settings. The app works with a keyboard and is labeled for screen readers.
+- Text size follows your device, or choose your own in Settings, under Text and display. The app works with a keyboard and is labeled for screen readers.
 
 ## Host your own copy
 

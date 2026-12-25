@@ -12,7 +12,7 @@ You need family sync turned on in Stretch Day first.
 2. Connect your GitHub account when it asks. It makes a copy of this folder there. You can make that copy private.
 3. Leave everything as it is, and tap **Create and deploy**.
 4. When it's done, copy the address that ends in `workers.dev`.
-5. In Stretch Day, open **Settings**, then **Reminders**, and paste the address. Do this right away, because the first Stretch Day that connects becomes the owner.
+5. In Stretch Day, open **Settings**, then **Timer and reminders**, then **Reminders**, and paste the address. Do this right away, because the first Stretch Day that connects becomes the owner.
 
 The rest of your family doesn't need to do any of this. The address reaches them through family sync, and each person turns reminders on for their own phone.
 

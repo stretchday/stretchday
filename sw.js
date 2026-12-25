@@ -5,7 +5,7 @@ self.addEventListener("activate", e => e.waitUntil(self.clients.claim()));
 self.addEventListener("fetch", e => {
   if (e.request.method !== "GET" || new URL(e.request.url).origin !== location.origin) return;
   /* "no-cache" still uses the saved copy, but only after asking the server if it has changed */
-  e.respondWith(fetch(e.request, { cache: "no-cache" }).then(r => { if (r.ok) { const k = r.clone(); e.waitUntil(caches.open(C).then(c => c.put(e.request, k))); } return r; })
+  e.respondWith(fetch(e.request, { cache: "no-cache" }).then(r => { if (r.ok) { const k = r.clone(), u = new URL(e.request.url); u.search = ""; e.waitUntil(caches.open(C).then(c => c.put(u.href, k))); } return r; })
     .catch(() => caches.open(C).then(c => c.match(e.request, { ignoreSearch: true }).then(m => m || c.match("index.html")))));
 });
 /* reminders: the message arrives locked for this device, and the browser opens it */
