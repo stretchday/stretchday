@@ -47,6 +47,7 @@ No account, no ads, no tracking. Tasks stay on your own device unless you turn o
 - A task given to several people is a joint task. Anyone who has it can move it, and it moves for everyone. If the time hits someone's fixed event, Stretch Day suggests times that work
 - Pick any mix of people to see on the Family screen
 - See whether they took it and when it's planned, under Family, then Tasks you gave. Giving the same task twice asks first, and once a day Stretch Day tells you if one was turned down, has no answer or has no day
+- Open the family calendar full screen, by day, week or month
 - See a shared family calendar as one line at the top of the day. Its events stay off your planner, and never count as clashes, unless you add one
 - See everyone's day in one list, with shared days and the family calendar combined. The same event shows once, with everyone's names
 - Check off family calendar events for each other, and see who did it. Checking off your own copy counts too
@@ -70,7 +71,7 @@ Stretch Day runs in a web browser, so it works on iPhone, Android, tablets and c
 
 - Reminders are off until you set them up in Settings, under Timer and reminders. If you can't miss something, set an alarm on your phone.
 - Clearing cookies and site data erases your tasks on that device. Clearing only cached files does not. Without sync, save a backup now and then, in Settings under Calendars and backup.
-- Undo is cleared when you close the app.
+- Undo is cleared when you close the app. After that, tasks you deleted stay in Settings, under Recently deleted, for 30 days.
 - Safari may erase a website's data after about a week without a visit. Adding Stretch Day to your Home Screen or Dock prevents that.
 - Text size follows your device, or choose your own in Settings, under Text and display. The app works with a keyboard and is labeled for screen readers.
 
