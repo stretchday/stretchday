@@ -6,7 +6,7 @@ No account, no ads, no tracking. Tasks stay on your own device unless you turn o
 
 ## The basics
 
-- Lays your day out as a list, or hour by hour if you tap Hours
+- Lays your day out as a list, or hour by hour if you tap Grid
 - **Too much to look at?** Tap Now to see only what's on now and what's next. Tap All to bring the rest back
 - Tap + and type a task, such as "Gym tomorrow 6pm for 45 min" or "Dentist Jan 5 3pm", then press Enter. With no time, it goes in your next free time, or tap Move to Inbox to save it for later. Several lines add several tasks. For something that repeats, type the days, such as "Class MWF 9am" or "Meeting every other Tuesday 2pm". "Conference Jan 3-5" covers all three days. If it can't read a date or time, it says so instead of guessing. If you share with family, "Take out trash for Sam" opens a screen to give Sam the task
 - Tap the magnifying glass to find a task on any day, in your Inbox or on the family calendar
