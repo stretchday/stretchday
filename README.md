@@ -11,6 +11,7 @@ No account, no ads, no tracking. Tasks stay on your own device unless you turn o
 - Tap + and type a task, such as "Gym tomorrow 6pm for 45 min" or "Dentist Jan 5 3pm", then press Enter. With no time, it goes in your next free time, or tap Move to Inbox to save it for later. Several lines add several tasks. For something that repeats, type the days, such as "Class MWF 9am" or "Meeting every other Tuesday 2pm". "Conference Jan 3-5" covers all three days. If it can't read a date or time, it says so instead of guessing. If you share with family, "Take out trash for Sam" opens a screen to give Sam the task
 - Tap the magnifying glass to find a task on any day, in your Inbox or on the family calendar
 - **Appointments stay put.** Meetings, appointments, classes and other standing events are fixed at their times and show a lock. Everything else can move when your day changes, even if you gave it a time. After you add something with a time, the message says which it is, and one tap switches it. This works from the words in the title, with no AI
+- **In Grid,** tap an empty spot to add something at that time. Drag to set how long it takes. On a phone, press and hold first. Cancel adds nothing
 - **Settings are in short groups.** Each one shows your current choices, and opens when you tap it
 - To copy a day to another day, or share it as text, tap "Copy or share this day" at the end of the day
 - Under each task, an arrow moves it and an X deletes it. Both ask first
@@ -31,7 +32,7 @@ No account, no ads, no tracking. Tasks stay on your own device unless you turn o
 
 **Planning ahead**
 - Inbox, repeating tasks, subtasks with times, locations, notes and energy levels
-- Timer for one task, week view (with check boxes to show family members' days beside yours), and a month view that shows busy days and deadlines
+- Timer for one task, week view (with check boxes to show family members' days beside yours), the family's day as a list or an hour-by-hour grid with a column for each person, and a month view that shows busy days and deadlines
 
 **Calendars and other people**
 - Import calendars from Google, Apple, Outlook and others, with step-by-step help, and choose what can move
