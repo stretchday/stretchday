@@ -12,6 +12,7 @@ No account, no ads, no tracking. Tasks stay on your own device unless you turn o
 - Tap the magnifying glass to find a task on any day, in your Inbox or on the family calendar
 - **Appointments stay put.** Meetings, appointments, classes and other standing events are fixed at their times and show a lock. Everything else can move when your day changes, even if you gave it a time. After you add something with a time, the message says which it is, and one tap switches it. This works from the words in the title, with no AI
 - **In Grid,** tap an empty spot to add something at that time. Drag to set how long it takes. On a phone, press and hold first. Cancel adds nothing. Pick up a task and drag it to a new time, or in Week to a new day. Drag its bottom edge to change its length. You can drag fixed tasks too, and they stay fixed at the new time
+- **Short tasks in Grid** that are close together share one block. Tap it to see them in the list, then tap Back to grid. When a task runs over, a bar above the grid offers more time, finished, or tomorrow
 - **Settings are in short groups.** Each one shows your current choices, and opens when you tap it
 - To copy a day to another day, or share it as text, tap "Copy or share this day" at the end of the day
 - Tap a task to show Delete, Move and Give. Delete and Move ask first. Tap it again, double-click it, or press and hold it to open it
