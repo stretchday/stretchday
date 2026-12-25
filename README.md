@@ -14,7 +14,7 @@ No account, no ads, no tracking. Tasks stay on your own device unless you turn o
 - **In Grid,** tap an empty spot to add something at that time. Drag to set how long it takes. On a phone, press and hold first. Cancel adds nothing. Pick up a task and drag it to a new time, or in Week to a new day. Drag its bottom edge to change its length. You can drag fixed tasks too, and they stay fixed at the new time
 - **Settings are in short groups.** Each one shows your current choices, and opens when you tap it
 - To copy a day to another day, or share it as text, tap "Copy or share this day" at the end of the day
-- Under each task, an arrow moves it and an X deletes it. Both ask first
+- Tap a task to show Delete, Move and Give. Delete and Move ask first. Tap it again, double-click it, or press and hold it to open it
 - **Need more time?** When a task's time runs out, say how much more. It picks where the time comes from, and you can change that. You see before and after, and can undo it
 - **Finished early?** Use the spare time, or keep it free
 - **Day off track?** Adjust suggests the simplest fix, such as closing gaps, starting now, or keeping what fits and moving the rest
