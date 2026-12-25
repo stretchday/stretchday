@@ -39,10 +39,13 @@ No account, no ads, no tracking. Tasks stay on your own device unless you turn o
 - Import calendars from Google, Apple, Outlook and others, with step-by-step help, and choose what can move
 - Paste a whole calendar from a text message: a Stretch Day calendar code carries an .ics file, and “Paste from message” imports it the same way
 - Export your calendar as an .ics file that other calendars can open, or save a backup
+- Reminders come 30 minutes before unless you pick another usual time, and any task can have its own times
 - Optional reminders on your phone for meetings, deadlines and a daily look at your day, even when the app is closed. They need family sync and [a small free service you run yourself](reminders/). It can see when a reminder is due, but not what it says. Without it, you can add reminders to your phone's calendar yourself. Either way, each task has a Remind me switch once reminders are set up
 - Send a task to someone by text or any messaging app, with no accounts or contact list
 - Optional sync between your devices, and sharing with family, through a private GitHub repository you own. Everything is encrypted with your own passphrase before it leaves the device
 - Give a family member a task, and it shows up on their day
+- A task given to several people is a joint task. Anyone who has it can move it, and it moves for everyone. If the time hits someone's fixed event, Stretch Day suggests times that work
+- Pick any mix of people to see on the Family screen
 - See whether they took it and when it's planned, under Family, then Tasks you gave. Giving the same task twice asks first, and once a day Stretch Day tells you if one was turned down, has no answer or has no day
 - See a shared family calendar as one line at the top of the day. Its events stay off your planner, and never count as clashes, unless you add one
 - See everyone's day in one list, with shared days and the family calendar combined. The same event shows once, with everyone's names
