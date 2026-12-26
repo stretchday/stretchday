@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-NEonhUHcYIRN3ZWjmBIsmpbihM6YG+ap7dRkvLRHxfI='; style-src 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' https://*.workers.dev https://api.github.com https://www.googleapis.com; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'"><meta name="referrer" content="no-referrer"><title>Stretch Day</title>
+<html lang="en"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-Y4sI0wrWKfO/gaBZrvnqrL35H8QHc9OukgQ0bEgdQDQ='; style-src 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' https://*.workers.dev https://api.github.com https://www.googleapis.com; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'"><meta name="referrer" content="no-referrer"><title>Stretch Day</title>
 <meta name="claude:search" content="A visual day planner that lays tasks on a timeline and lets a person reallocate time when a task runs over, needs more time or ends early. It has deadlines that every adjustment respects, an inbox, repeating tasks, replanning, a timer, week and month views and calendar export. Blue header, white timeline, colored task shapes. Also called a time-blocking app, daily planner or schedule app. Free and open source.">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="description" content="A free, open source day planner that lets you reallocate time when plans change.">
@@ -258,6 +258,8 @@ html,body,main,dialog{overscroll-behavior-x:none}
 ol.stp li::before{display:none}
 .rsc{display:grid;gap:8px}.rsc button{text-align:left;background:var(--soft);border-radius:14px;padding:12px 14px;min-height:56px}.rsc b{display:block;font-weight:600;font-size:calc(16px*var(--fs,1))}.rsc small{display:block;color:var(--mute);font-size:calc(14px*var(--fs,1));line-height:1.3}.rsc .rd b{color:var(--red)}
 .rcw li{min-height:44px}.rcw b{font-weight:500;color:var(--mute)}.rcw b.on{color:var(--ink);font-weight:600}.syb{margin:10px 0}.upd .ib{flex:none}
+
+:is(.lo,.hw1,.adr,.fsq,.rfb,.smp,.wi,.upd) .bt.y{background:var(--yel);color:#14182b}:is(.lo,.hw1,.adr) .bt.pr{background:var(--act);color:#fff}
 </style></head><body>
 <button class="skip" data-a="skip">Skip to your tasks</button><div id="app"><header><div class="top"><div id="ttl"></div><div id="tools" style="display:flex;align-items:center"></div></div><div class="wk" id="wk"></div></header>
 <div id="upd" class="upd" role="status" hidden></div><div id="hof" class="upd" hidden></div>
@@ -576,12 +578,12 @@ function readIcs(txt,fam){const L=txt.replace(/\r?\n[ \t]/g,'').split(/\r?\n/),e
   return[...out.values()]}
 
 /* Change these two with each release. They show in Settings, under About. */
-const VERSION='1.81',RELEASED='2026-12-25';
+const VERSION='1.82',RELEASED='2026-12-25';
 const CFG=window.STRETCH||{},$=s=>document.querySelector(s),esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const ic=n=>'<svg class="i" viewBox="0 0 24 24" aria-hidden="true">'+(ICONS[n]||ICONS.Circle)+'</svg>';
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7),today=()=>dk(new Date()),nowM=()=>{const d=new Date();return d.getHours()*60+d.getMinutes()};
 const LOC=(()=>{let h=false,w=0;try{h=/^h2/.test(new Intl.DateTimeFormat(undefined,{hour:'numeric'}).resolvedOptions().hourCycle||'')}catch(e){}try{const l=new Intl.Locale(navigator.language),q=l.getWeekInfo?l.getWeekInfo():l.weekInfo;w=q&&q.firstDay===1?1:0}catch(e){}return{h,w}})();
-const DEF={kind:'settings',syName:'',share:'private',gifts:'yes',aka:'',up:false,nowOnly:false,dayStart:420,dayEnd:1320,h24:LOC.h,week0:LOC.w,dur:30,how:'push',alerts:[0],sound:true,easy:false,fs:'auto',askOld:true,work:25,brk:5,pomo:false,calN:2,calT1:-1,calT2:780,calAlert:30,eMax:10,remN:2,remT1:-1,remT2:780,remA:30,remI:true};
+const DEF={kind:'settings',syName:'',share:'private',gifts:'yes',aka:'',up:false,nowOnly:false,dayStart:420,dayEnd:1320,h24:LOC.h,week0:LOC.w,dur:30,how:'push',alerts:[0],sound:true,easy:false,fs:'auto',askOld:true,work:25,brk:5,pomo:false,calN:2,calT1:-1,calT2:780,calAlert:30,eMax:10,remN:2,remT1:-1,remT2:780,remA:30,remI:true,wk:false};
 const S={tasks:new Map(),set:{...DEF},date:today(),view:'day',undo:[],redo:[],dirty:new Set(),status:'local',ready:false};
 const CN=['Blue','Sky','Teal','Green','Ochre','Red','Pink','Violet','Grey'];
 /* ---------- formatting ---------- */
@@ -664,7 +666,7 @@ class Batch{constructor(){this.m=new Map()}
    A deleted task is kept for 30 days, each in its own note, so it can be put back after Undo is gone. It syncs like everything else of theirs and is never shared.
    Family events aren't kept here, because the family calendar has its own list. */
 const BIN=30*864e5,binL=()=>[...S.tasks.values()].filter(x=>x&&x.kind==='bin'&&x.t&&Date.now()-x.at<BIN).sort((a,b)=>b.at-a.at);
-function binAdd(b,key,scope){const[id,d]=key.split('@'),s=S.tasks.get(id);if(!s||s.demo||s.kind||PR.n||s.fc||s.gq)return;const one=d&&(!scope||scope==='one'),w=one?'one':d&&scope==='later'&&d!==s.date?'later':'all',t=one?strip(get(key)):s,k='bin'+id+(w==='all'?'':'-'+d);b.m.set(k,{id:k,kind:'bin',w,t:copy(t),d:d||null,k:id,at:Date.now()})}
+function binAdd(b,key,scope){const[id,d]=key.split('@'),s=S.tasks.get(id);if(!s||s.demo||s.kind||PR.n||s.fc||s.gq||s.wk)return;const one=d&&(!scope||scope==='one'),w=one?'one':d&&scope==='later'&&d!==s.date?'later':'all',t=one?strip(get(key)):s,k='bin'+id+(w==='all'?'':'-'+d);b.m.set(k,{id:k,kind:'bin',w,t:copy(t),d:d||null,k:id,at:Date.now()})}
 function binTidy(){const L=[...S.tasks.values()].filter(x=>x&&x.kind==='bin'),old=L.filter(x=>!x.t||Date.now()-x.at>=BIN);for(const x of[...old,...binL().slice(300)])store(x.id,null)}
 const binWhen=x=>{const t=x.t;return(x.w==='one'?dname(x.d)+(t.start!=null?' at '+fm(t.start):''):x.w==='later'?'From '+dname(x.d)+' on':t.date?(t.repeat?'Repeats, from ':'')+dname(t.date)+(t.start!=null?' at '+fm(t.start):''):'In your Inbox')};
 function binH(){const L=binL();return{x:'settings',h:'Recently deleted',b:L.length?`<p class="hint">Deleted tasks stay here for 30 days. Deleted family events are in the family calendar’s Search and history.</p><ul class="fcu">${L.map(x=>`<li><div><small>${esc(binWhen(x))}</small><b>${esc(x.t.title)}</b><small>Deleted ${esc(dl(dk(new Date(x.at))))}</small></div>${bt('binback','Put back','','',x.id,x.t.title)}</li>`).join('')}</ul>`:'<p>Nothing here. Tasks you delete stay here for 30 days, so you can put them back.</p>',f:bt('settings','Back','pr')+(L.length?bt('binno','Empty this list'):'')}}
@@ -680,15 +682,15 @@ function binBack(v){const x=S.tasks.get(v);if(!x||!x.t)return;const b=new Batch,
     b.put(t);say=`“${t.title}” is back ${t.date?'on '+dl(t.date)+(t.start!=null&&!t.repeat?' at '+fm(t.start):''):'in your Inbox'}`}
   commit(b,say);paint()}
 function commit(b,msg,extra){const say1=typeof msg==='function'?msg:null;if(say1)msg='\u0001';if(PR.n&&PR.n<7){msg='';extra=null} /* nothing pops up over the practice */
-  const nx=b.tidy();if(nx.length&&msg)msg+=`. ${pl(nx.length,'task')} now after midnight, on ${D(b.m.get(nx[0]).date,{weekday:'long'})}`;const ch=[...b.m].map(([id,a])=>({id,b:S.tasks.get(id)||null,a}));if(!ch.length)return;if(PR.n===2&&ch.some(c=>!c.b&&c.a&&!c.a.kind&&!c.a.demo)){ch.forEach(c=>{if(!c.b&&c.a&&!c.a.kind)c.a={...c.a,demo:true}});setP(3)}S.undo.push(ch);lastCh=Date.now();if(S.undo.length>60)S.undo.shift();S.redo=[];const sd=!msg||splitSeen?[]:[...new Set(ch.flatMap(c=>[c.a,c.b]).filter(t=>t&&!t.kind).map(t=>t.repeat?S.date:t.date).filter(d=>d&&d>=today()))].slice(0,3),s0=new Set(sd.flatMap(splitOn).map(t=>t.key));splitSeen=false;ch.forEach(c=>store(c.id,c.a));render();
+  wkDel(b);const nx=b.tidy();if(nx.length&&msg)msg+=`. ${pl(nx.length,'task')} now after midnight, on ${D(b.m.get(nx[0]).date,{weekday:'long'})}`;const ch=[...b.m].map(([id,a])=>({id,b:S.tasks.get(id)||null,a}));if(!ch.length)return;if(PR.n===2&&ch.some(c=>!c.b&&c.a&&!c.a.kind&&!c.a.demo)){ch.forEach(c=>{if(!c.b&&c.a&&!c.a.kind)c.a={...c.a,demo:true}});setP(3)}S.undo.push(ch);lastCh=Date.now();if(S.undo.length>60)S.undo.shift();S.redo=[];const sd=!msg||splitSeen?[]:[...new Set(ch.flatMap(c=>[c.a,c.b]).filter(t=>t&&!t.kind).map(t=>t.repeat?S.date:t.date).filter(d=>d&&d>=today()))].slice(0,3),s0=new Set(sd.flatMap(splitOn).map(t=>t.key));splitSeen=false;ch.forEach(c=>store(c.id,c.a));render();
   {const nw=sd.map(d=>splitOn(d).filter(t=>!s0.has(t.key)&&endOf(t)>(d===today()?nowM():0))).find(L=>L.length);if(nw){const t=nw[0],ks=nw.map(x=>x.key);msg+=nw.length>1?`. ${nw.length} tasks are now split`:`. ${t.title} is split around ${aroundTx(fixedIn(timed(t.date)),{s:t.start,e:endOf(t)})}`;extra=[[nw.length>1?'Keep them whole':'Keep it whole',()=>keepWhole(ks)],...((typeof extra==='function'?extra():extra)||[])]}}
   if(typeof extra==='function')extra=extra();if(say1&&msg)msg=msg.replace('\u0001',()=>say1());else if(msg)for(const c of ch)if(c.a&&!c.a.kind&&!c.a.repeat&&c.a.start!=null&&!(c.b&&c.b.start===c.a.start&&c.b.date===c.a.date)){const g=get(c.id);if(g&&g.s0!=null){msg+=`. It starts at ${fm(g.start)}, after ${g.af}`;break}}
-  if(msg)toast(msg,[...(extra||[]),['Undo',undo]]);joLook()}
+  if(msg)toast(msg,[...(extra||[]),['Undo',undo]]);joLook();wkSoon()}
 /* keep a running timer in step when undo changes its task's length */
 const durSync=f=>{const a=F&&get(F.key),d=a&&+a.dur;f();const b=F&&get(F.key);if(a&&b&&+b.dur!==d){F.total=Math.max(60,F.total+(b.dur-d)*60);F.up=0;saveF()}};
 /* undoing a change to one day of a repeating task leaves the other days alone, since another device may have changed them */
 const putBack=(id,to,from)=>{const c=S.tasks.get(id);if(c&&to&&from&&c.repeat&&to.repeat&&from.repeat){const a=from.ov||{},b=to.ov||{},ov={...(c.ov||{})},J=x=>{const{dt,...q}=x||{};return x?JSON.stringify(q):''};for(const d of new Set([...Object.keys(a),...Object.keys(b)]))if(J(a[d])!==J(b[d])){if(b[d])ov[d]=b[d];else delete ov[d]}to={...to,ov}}store(id,to)};
-function undo(){const c=S.undo.pop();if(!c)return;S.redo.push(c);durSync(()=>c.forEach(x=>putBack(x.id,x.b,x.a)));reSheet();render();toast('Undone');joLook()}
+function undo(){const c=S.undo.pop();if(!c)return;S.redo.push(c);durSync(()=>c.forEach(x=>putBack(x.id,x.b,x.a)));reSheet();render();toast('Undone');joLook();wkSoon()}
 function redo(){const c=S.redo.pop();if(!c)return;S.undo.push(c);durSync(()=>c.forEach(x=>putBack(x.id,x.a,x.b)));reSheet();render();toast('Redone');joLook()}
 const reSheet=()=>{if(!sheet)return;if(F&&!get(F.key)){F=null;saveF();if(sheet===focusH){close();return}}try{if(A&&sheet===adjH){if(!get(A.key))throw 0;calc()}paint()}catch(e){close()}};
 let tt;function toast(m,bs=[]){clearTimeout(tt);const h=document.createElement('div');h.append(m);bs.forEach(([l,f])=>{const b=document.createElement('button');b.textContent=l;b.onclick=()=>{$('#toast').replaceChildren();f()};h.append(b)});(dlg().open?dlg():document.body).append($('#toast'));$('#toast').replaceChildren(h);const go=()=>{clearTimeout(tt);tt=setTimeout(()=>h.matches(':hover,:focus-within')&&h.isConnected?go():h.remove(),bs.some(b=>/^Tell /.test(b[0]))?20000:bs.length?10000:Math.max(4000,m.length*70))};go()}
@@ -1103,10 +1105,10 @@ function setEd(){const t=E.t,al=t.alerts||[];return{h:esc(t.title),b:`<div class
   <p class="hint">Set by your calendar${t.from?', '+esc(t.from):''}. Nothing in the app moves or changes it, and other tasks work around it.</p>
   ${remF(t)}${t.start!=null?travF(t):''}
   ${E.icons?`<div class="f"><input id="e-is" data-f="iq" placeholder="Search icons, such as book" aria-label="Search icons" value="${esc(E.iq||'')}"><div id="e-il" class="ch" style="max-height:150px;overflow-y:auto;margin-top:8px">${iconsH()}</div></div>`:''}
-  <div style="display:flex;flex-wrap:wrap;gap:8px">${t.done||E.back?'':bt('efocus','Timer','','Timer')}${t.date<=today()?bt('setck',t.done?'Mark not done':'Mark done','','Check',E.key):''}${t.sid||t.series?bt('skipone','Cancelled this day','','CalendarX'):''}${bt('unlock','Unlock to edit','','LockOpen')}</div>
+  <div style="display:flex;flex-wrap:wrap;gap:8px">${t.done||E.back?'':bt('efocus','Timer','','Timer')}${t.date<=today()?bt('setck',t.done?'Mark not done':'Mark done','','Check',E.key):''}${t.sid||t.series?bt('skipone','Cancelled this day','','CalendarX'):''}${t.wk?'':bt('unlock','Unlock to edit','','LockOpen')}</div>
   ${subsH(t)}
   ${notesH(t)}
-  <p class="hint">Subtasks and notes are for ${dl(t.date)} only. The choices below apply every time.</p>
+  ${t.wk?'':`<p class="hint">Subtasks and notes are for ${dl(t.date)} only. The choices below apply every time.</p>`}
   ${colH(t)}
   <div class="f"><span class="lb">How tiring is it? Adds to the day’s energy total.</span>${chips('en',[[0,'Not rated'],[1,'Low +1'],[2,'Medium +2'],[3,'High +3'],[-1,'Recharges me −1']],t.energy||0)}</div>
 `,f:delB+bt('save','Save','pr')}}
@@ -1310,7 +1312,7 @@ function rsH(){const day=`<div class="f"><span class="lb">Look at your tasks fro
 async function rsLook(until,pass){const me=myS(),path=`people/${me}.json`,q=RS={busy:1,until};open(rsH);const end=x=>{if(RS!==q)return;RS=x;if(sheet===rsH)paint(true)};let need=false;
   try{const L=await ghOld(path,'&per_page=6&until='+encodeURIComponent(new Date(until).toISOString()));if(!L.length)return end({no:'There’s no synced copy that old. Try a later day.'});
     for(const c of L){let g,o;try{g=await ghGet(path+'?ref='+c.sha)}catch(e){if(e&&e.dm)continue;throw e}if(!g||!syShape(g.data))continue;try{o=await unseal(g.data,pass||SY.pass)}catch(e){if(e&&e.name==='OperationError')need=true;continue}if(!o||typeof o.docs!=='object'||!o.docs)continue;
-      const T=Object.values(o.docs).filter(t=>t&&!t.kind&&!t.demo&&!t.gq).map(t=>cleanT(t)).filter(Boolean),L1=[],D1=[];for(const t of T){const n=S.tasks.get(t.id);if(!n){if(!t.fc||FC&&fcNow(t.fc))L1.push(t)}else if(!n.kind&&!n.done&&!n.fc&&rsSig(cleanT(n)||n)!==rsSig(t))D1.push([t,n])}
+      const T=Object.values(o.docs).filter(t=>t&&!t.kind&&!t.demo&&!t.gq&&!t.wk).map(t=>cleanT(t)).filter(Boolean),L1=[],D1=[];for(const t of T){const n=S.tasks.get(t.id);if(!n){if(!t.fc||FC&&fcNow(t.fc))L1.push(t)}else if(!n.kind&&!n.done&&!n.fc&&rsSig(cleanT(n)||n)!==rsSig(t))D1.push([t,n])}
       const by=(a,b)=>(a.date||'0').localeCompare(b.date||'0')||(a.start??-1)-(b.start??-1);L1.sort(by);D1.sort((a,b)=>by(a[0],b[0]));return end({at:c.at,L:L1,D:D1,on:new Set(L1.map(t=>t.id)),docs:o.docs})}
     end(need?{pass:1,until,bad:!!pass}:{no:'The copies from then can’t be read. Try another day.'});if(need&&pass)toast('That didn’t open it. Check the passphrase.')
   }catch(e){const w=syWhy(e);end({no:w[0]==='net'?'Couldn’t reach GitHub. Check your connection and try again.':w[1]})}}
@@ -1321,11 +1323,11 @@ const mineN=()=>[...S.tasks.values()].filter(t=>!t.kind).length;
 /* erase this device only: sync goes off here first, and nothing is marked as deleted, so the synced copy and the other devices keep everything */
 async function resetHere(any){if(!any){toast('Sending your latest changes first…');const t0=Date.now();for(let i=0;syBusy&&i<40;i++)await new Promise(f=>setTimeout(f,500));await syRun();if(SY.err||!(SY.at>=t0)){open(resetAnyH);return}}
   F=null;saveF();syOffNow('This device is empty and sync is off here. Your other devices keep everything.');for(const id of[...S.tasks.keys()])if(id!=='settings'){S.tasks.delete(id);S.dirty.add(id)}saveSY({was:'',join:'',rcMe:'',rep:0});anKeep({});fmSave({});S.undo=[];S.redo=[];
-  S.set={...S.set,syName:'',aka:''};S.tasks.set('settings',{...S.set,id:'settings',kind:'settings'});S.dirty.add('settings');persist();pump();S.date=today();S.view='day';close();render()}
+  WKC={};wkKeep({});S.set={...S.set,syName:'',aka:'',wk:false};S.tasks.set('settings',{...S.set,id:'settings',kind:'settings'});S.dirty.add('settings');persist();pump();S.date=today();S.view='day';close();render()}
 const resetAnyH=()=>({x:'reset',h:'Some changes haven’t been sent',b:`<p>Sync isn’t working, so anything changed on this device${SY.at?' since '+stamp(SY.at):''} would be lost.</p>${bt('backup','Save a backup first','','ArrowDownToLine')}`,f:bt('reset','Go back')+bt('resetany','Erase this device anyway','rd')});
 const resetH=()=>{const n=mineN(),im=[...S.tasks.values()].filter(t=>t.ics).length;if(syOn()&&n)return{x:'settings',h:'Reset your calendar?',b:`<p>This erases ${n===1?'the one task or event':'all '+n+' tasks and events'} in Stretch Day, past and future, plus your inbox${im?' and imported calendars':''}. Your settings stay.</p>${bt('backup','Save a backup first','','ArrowDownToLine')}
   <div class="rsc"><button data-a="resethere"><b>Erase this device only</b><small>Sync goes off here first. Your other devices and your synced copy keep everything.</small></button><button class="rd" data-a="resetgo"><b>Erase all my devices</b><small>Every device you sync with this name is erased too. You can tap Undo right afterward.</small></button></div>`,f:bt('settings','Cancel')};return{x:'settings',h:'Reset your calendar?',b:n?`<p>This erases ${n===1?'the one task or event':'all '+n+' tasks and events'} in Stretch Day, past and future, plus your inbox${im?' and imported calendars':''}.${S.status==='synced'?' They’ll be gone on your other devices too.':''}</p><p>Your settings stay. The calendars you imported from aren’t touched.</p><p class="hint">You can tap Undo right afterward. Once you close the app, only a backup can bring things back.</p>${bt('backup','Save a backup first','','ArrowDownToLine')}`:'<p>Your calendar is already empty.</p>',f:n?bt('settings','Cancel')+bt('resetgo','Erase everything','rd'):bt('settings','Back','pr')}};
-function resetGo(){const b=new Batch,L=[...S.tasks.values()].filter(t=>!t.kind||t.kind==='bin');L.forEach(t=>b.m.set(t.id,null));F=null;saveF();S.date=today();S.view='day';close();commit(b,'Calendar reset')}
+function resetGo(){if(S.set.wk){saveSet({wk:false});wkClear()}const b=new Batch,L=[...S.tasks.values()].filter(t=>!t.kind||t.kind==='bin');L.forEach(t=>b.m.set(t.id,null));F=null;saveF();S.date=today();S.view='day';close();commit(b,'Calendar reset')}
 /* the simplest fix that works: pull tasks together, start now, shorten to fit, or move things off today. If nothing is wrong, it says so. */
 function hBest(){const T=today(),n=nowM(),isT=S.date===T,gp=tightSet(true),L=isT?timed(T).filter(t=>!t.done&&!t.fixed):[],slip=L.some(t=>endOf(t)<=n),over=isT&&L.some(t=>t.start>n&&endOf(t)>S.set.dayEnd),ok=m=>{H={mode:m,n:15};shiftH();return!H.r.over&&!H.r.late.length&&H.r.changed.length>0};
   if(PR.n)return'go';if(gp&&gp.rows.length&&!(gp.no||[]).length&&(!over||gp.e1<=S.set.dayEnd))return'gap';if(!slip&&!over)return gp&&gp.rows.length?'gap':'ok';if(slip&&ok('go'))return'go';if(ok('fit'))return'fit';H={mode:'low',n:15,tk:hKeep()};return restPlan().off.length?'part':'go'}
@@ -1619,7 +1621,7 @@ function setH(){const s=S.set,imp=(id,l,hint)=>`<div class="f"><label for="${id}
   ${sec('dev','Devices and family',`${row(CFG.share?'':bt('sync','Sync and family','','RefreshCw'),instLine(),syOn()?'':bt('hand',hosted?'Move to another device or version':'Hand off to another device','','Share2'))}
   <p class="hint">${S.status==='synced'?'Your tasks are saved to your account and follow you to your other devices.':syOn()?'Sync is on, so your tasks are saved online and on your other devices.':oneDev()+' To use more than one device, turn on sync, or hand your calendar off.'}</p>
   ${famOn()?akaH():''}${CFG.claude?'<claude-share></claude-share>':''}`)}
-  ${sec('cal','Calendars and backup',`<div class="f">${bt('bin','Recently deleted','','Trash2')}<p class="hint" style="margin-top:6px">Tasks you deleted in the last 30 days, in case you want one back.</p></div>
+  ${sec('cal','Calendars and backup',`${wkH()}<div class="f">${bt('bin','Recently deleted','','Trash2')}<p class="hint" style="margin-top:6px">Tasks you deleted in the last 30 days, in case you want one back.</p></div>
   ${imp('s-i','Import a calendar (.ics), one or several','')}${feedH()}${bt('guide','Show me how to get my calendar file','','CircleHelp')}
   <div class="f">${bt('icsx','Export my calendar (.ics)','','CalendarArrowUp')}<p class="hint" style="margin-top:6px">A copy of everything with a date. Google, Apple and Outlook calendars can open it.</p></div>
   <div class="f">${bt('backup','Save a backup','','ArrowDownToLine')}<p class="hint" style="margin-top:6px">A backup has all your tasks and settings. It isn’t encrypted, so keep it somewhere private.</p></div>
@@ -2051,7 +2053,7 @@ async function syRun(){if(!syOn()||PR.n)return;if(syBusy){syAgain=syAgain||true;
   try{const me=sySlug(S.set.syName),path=`people/${me}.json`;
     for(let n=0;n<4;n++){const{rem,R,fix}=await syOwn(path,me);syJoin(me,R);syApply(syMerge(syLocal(),R));const out=syLocal();
       if(rem&&!fix&&sySame(out,R))break;if(await ghPut(path,await seal(out,SY.pass,rem&&!fix?b64d(rem.data.salt):null),rem&&rem.sha,'Stretch Day: '+me)){if(fix){saveSY({rep:Date.now()});toast('Your synced copy on GitHub was damaged. It’s repaired, and your tasks are fine.')}break}if(n===3)throw{st:409};await syPause(n)}
-    let bad=null;for(const f of[syShare,syPrefs,rcStat,famPull,inboxPull,movesPull,famCalPull,ownSync,fcAuto,fmSync,fdSync,remSync,ansSync,gvPull])try{await f(me)}catch(e){if(!bad||bad.dmg)bad=e&&(e.st||e.name==='TypeError'&&/fetch|network|load/i.test(e.message))?e:{dmg:1}}
+    let bad=null;for(const f of[syShare,syPrefs,rcStat,famPull,inboxPull,movesPull,famCalPull,ownSync,fcAuto,fmSync,fdSync,wkPull,remSync,ansSync,gvPull])try{await f(me)}catch(e){if(!bad||bad.dmg)bad=e&&(e.st||e.name==='TypeError'&&/fetch|network|load/i.test(e.message))?e:{dmg:1}}
     if(bad&&!bad.dmg)throw bad;saveSY({at:Date.now(),f0:0,ek:'',err:OW.bad?'Some family events can’t be read. Check that you use the same family passphrase as everyone else.':bad?'One of your family’s files is damaged, so part of the family view may be missing. Your own tasks are synced.':''})}
   catch(e){const[ek,err]=syWhy(e);saveSY({err,ek,...(navigator.onLine===false?{}:{f0:SY.f0||Date.now()})})}
   syBusy=false;handBar();if(sheet===syncH)syPaint();if(syAgain){const q=syAgain;syAgain=false;q==='now'?syRun():syDirty()}}
@@ -2150,6 +2152,34 @@ async function ownSync(me){if(!SY.fam)return;const L=await ownList(),y=ownMin();
 /* past years, when someone goes back to one or searches */
 async function ownPast(want){if(!syOn()||!SY.fam)return;const y=ownMin();try{const L=want?{[want]:1}:await ownList();for(const f of Object.keys(L))if(f!=='r'&&f<y&&!OM[f]&&!OL.has(f)){OL.add(f);await ownFile(f,sySlug(S.set.syName));if(!OM[f])OL.delete(f);ownShow()}}catch(e){if(want)OL.delete(want)}}
 const ownNeed=d=>{const f=d.slice(0,4);if(famOn()&&f<ownMin()&&!OL.has(f))setTimeout(()=>ownPast(f),0)};
+/* ---- busy times from work ----
+   A GitHub job can save when someone is busy in their work calendar, with no titles, as work/<name>.json, locked with the family passphrase. Their own Stretch Day turns that into
+   fixed "Work" blocks for the next four months, once they turn it on. An event they imported from a calendar file covers the block at its time, and only what's left over shows.
+   So does something they added themselves at just the same time. Anything else at once is a real clash, and shows as one. A block they delete stays gone ('wkno'). */
+let WKC={},wkT=0;try{WKC=JSON.parse(localStorage.getItem(LS+'-work')||'{}')||{}}catch(e){}
+const wkKeep=o=>{WKC={...WKC,...o};try{localStorage.setItem(LS+'-work',JSON.stringify(WKC))}catch(e){}};
+const wkH=()=>!hosted&&famOn()&&(WKC.ev||S.set.wk)?`<div class="f">${tog('s-wk','Show my work calendar’s busy times',S.set.wk)}<p class="hint" style="margin-top:6px">They show as “Work”, with no titles, and update about once an hour. An event you import covers the Work at its time.</p></div>`:'';
+async function wkPull(me){if(!SY.fam||!S.set.wk&&Date.now()-(WKC.ck||0)<36e5)return;const r=await ghGet('work/'+me+'.json');
+  if(!r)wkKeep({ck:Date.now(),sha:'',ev:null});else if(r.sha!==WKC.sha||!WKC.ev){let o;try{o=await unseal(r.data,SY.fam)}catch(e){return}if(!o||typeof o.ics!=='string'||!/BEGIN:VCALENDAR/.test(o.ics))return;
+    wkKeep({ck:Date.now(),sha:r.sha,ev:readIcs(o.ics,true).filter(e=>e.start!=null&&!e.to&&e.dur<=1440).map(({date,start,dur,repeat,ov})=>({date,start,dur,...(repeat?{repeat}:{}),...(ov?{ov}:{})}))})}else wkKeep({ck:Date.now()});wkMake()}
+/* what's left of a after taking out every one of B */
+const wkCut=(a,B)=>{let L=[a];for(const[s,e]of B)L=L.flatMap(([p,q])=>s>=q||e<=p?[[p,q]]:[[p,Math.min(q,s)],[Math.max(p,e),q]].filter(([x,y])=>y-x>=15));return L};
+function wkPlan(){const T=today(),own=[...S.tasks.values()].filter(t=>!t.kind&&!t.wk&&!t.demo&&!t.gq&&t.start!=null&&t.date&&heldBy(t)),no=(S.tasks.get('wkno')||{}).a||{},o=[];
+  for(let i=0,d=T;i<=120;i++,d=addD(d,1)){let L=WKC.ev.filter(e=>e.repeat?occurs(e,d)&&!(e.ov&&e.ov[d]&&e.ov[d].skip):e.date===d).map(e=>[e.start,Math.min(1440,e.start+e.dur)]);if(!L.length)continue;
+    const D=dayList(own,d).filter(t=>t.start!=null).map(t=>[t.start,Math.min(1440,t.start+t.dur),t.ics&&!t.fc]),near=(a,b)=>Math.abs(a-b)<=10;
+    L=L.filter(([s,e])=>!D.some(x=>!x[2]&&near(x[0],s)&&near(x[1],e))).sort((a,b)=>a[0]-b[0]||a[1]-b[1]);const U=[];for(const[s,e]of L){const u=U[U.length-1];if(u&&s<u[1])u[1]=Math.max(u[1],e);else U.push([s,e])}
+    const B=[...D.filter(x=>x[2]).map(x=>[x[0],x[1]]),...Object.keys(no).filter(k=>k.startsWith(d+'|')).map(k=>k.split('|').slice(1).map(Number))];
+    for(const u of U)for(const[s,e]of wkCut(u,B))o.push({id:'wk'+d.replace(/-/g,'')+'_'+s,title:'Work',date:d,start:s,dur:e-s})}
+  return o}
+/* straight into storage, as one step: nobody made this change by hand, so there's no message and nothing to undo */
+function wkPut(add,del){if(!add.length&&!del.length)return;const now=Date.now();for(const t of del){tombAdd(t.id);S.tasks.delete(t.id);S.dirty.add(t.id)}for(const t of add){const w=S.tasks.get(t.id);S.tasks.set(t.id,{...t,mt:Math.max(now,w&&w.mt<4e12?w.mt+1:0)});S.dirty.add(t.id)}persist();pump();syDirty();render()}
+const wkAll=()=>[...S.tasks.values()].filter(t=>t.wk&&!t.kind),wkClear=()=>{wkPut([],wkAll());if(S.tasks.has('wkno'))store('wkno',null)};
+function wkMake(){if(hosted||PR.n)return;const have=wkAll();if(!S.set.wk){if(have.length)wkPut([],have);return}if(!famOn()||!WKC.ck)return;const T=today(),old=addD(T,-30),W=WKC.ev?wkPlan():[],ids=new Set(W.map(t=>t.id)),add=[];
+  for(const w of W){const c=S.tasks.get(w.id);if(c&&c.date===w.date&&c.start===w.start&&c.dur===w.dur)continue;add.push({subs:[],notes:'',icon:'Briefcase',color:8,done:false,at:Date.now(),alerts:[0],rm:false,fixed:true,ics:true,series:true,wk:1,...(c||{}),...w})}
+  wkPut(add,have.filter(t=>t.date<old||t.date>=T&&!ids.has(t.id)))}
+const wkSoon=()=>{if(!S.set.wk||hosted)return;clearTimeout(wkT);wkT=setTimeout(()=>dragging?wkSoon():wkMake(),900)};
+/* deleting a block by hand: remember its time, in the same step, so Undo takes that back too */
+function wkDel(b){const L=[...b.m].filter(([id,a])=>!a&&(S.tasks.get(id)||{}).wk).map(([id])=>S.tasks.get(id));if(!L.length)return;const T=today(),a=Object.fromEntries(Object.entries((b.cur('wkno')||{}).a||{}).filter(([k])=>k.slice(0,10)>=T));for(const t of L)a[[t.date,t.start,t.start+t.dur].join('|')]=1;b.m.set('wkno',{id:'wkno',kind:'wkno',a})}
 /* ---- checking off family events ----
    Anyone can check one off, and everyone sees who did. The checks are kept in cal/done.json, encrypted with the family passphrase, as
    {event|original date: {v: checked, by, at, d: its day}}; the newest change to each wins. Google Calendar isn't changed. A check mark someone typed
@@ -2292,7 +2322,7 @@ function fcIcs(L,al,nm){const q=s=>String(s).replace(/\\/g,'\\\\').replace(/\r\n
     .map(l=>{let o='',n=0;for(const c of l){const b=te.encode(c).length;if(n+b>73){o+='\r\n ';n=1}o+=c;n+=b}return o}).join('\r\n')+'\r\n'}
 async function fcRemind(v){const p=v.split('|'),e=FC.ev.find(x=>x.id===p[0]);if(!e)return;const{su,rd,...x}=e;FCM=null;paint();if(await giveFile('family-reminder.ics',fcIcs([x],p[3]),'text/calendar;charset=utf-8'))toast('Open the file to add it to your calendar')}
 /* everything on this person's own calendar, as a standard file. Tasks without a date have no place in one. `own`: leave out what came from other calendars. */
-const icsAll=()=>[...S.tasks.values()].filter(t=>t&&!t.kind&&!t.demo&&!t.gq&&t.date),icsTheirs=t=>t.ics||t.fc;
+const icsAll=()=>[...S.tasks.values()].filter(t=>t&&!t.kind&&!t.demo&&!t.gq&&!t.wk&&t.date),icsTheirs=t=>t.ics||t.fc;
 function icsMine(own){const L=[];for(const t of icsAll()){if(own&&icsTheirs(t))continue;const nt=x=>[x.notes,(x.subs||[]).map(s=>(s.d?'[x] ':'[ ] ')+s.t).join('\n')].filter(Boolean).join('\n'),ev=(x,o)=>({title:x.title,date:x.date,start:x.start??null,dur:x.dur||30,loc:x.loc,notes:nt(x),...o});
     L.push(ev(t,{id:t.id,repeat:t.repeat,ov:t.ov}));if(t.repeat)for(const[d,o]of Object.entries(t.ov||{}))if(!o.skip&&['title','start','dur','loc','notes'].some(k=>o[k]!==undefined&&o[k]!==t[k]))L.push(ev({...t,...o,date:d},{id:t.id+d,su:t.id,rd:d}))}return L}
 async function icsGo(own){const L=icsMine(own),n=L.filter(e=>!e.su).length;if(!n){toast('Nothing on your calendar has a date yet');return}if(await giveFile('stretch-day-calendar-'+today()+'.ics',fcIcs(L,'','Stretch Day'),'text/calendar;charset=utf-8')){if(sheet===icsH)open(setH);toast(pl(n,'event')+' saved. Open the file to add them to another calendar.')}}
@@ -2302,7 +2332,7 @@ const fcLive=()=>[...ownAll().values()].filter(e=>!e.x&&!e.gh);
    What's coming up is listed first, then the Inbox, then the past. A repeating one shows once, with the next time it happens. */
 let FQ='';
 function findL(){const w=low(FQ).split(/\s+/).filter(Boolean),T=today();if(!w.length)return null;const hit=(...x)=>{const t=low(x.join(' '));return w.every(q=>t.includes(q))},O=[],nx=e=>{const ok=d=>occurs(e,d)&&!(e.ov&&e.ov[d]&&e.ov[d].skip);for(let i=0;i<400;i++)if(ok(addD(T,i)))return addD(T,i);for(let i=1;i<400;i++)if(ok(addD(T,-i)))return addD(T,-i);return null};
-  for(const t of all()){if(t.kind)continue;const S1=(t.subs||[]).map(s=>s.t);if(!t.repeat){if(hit(t.title,t.loc||'',t.notes||'',...S1))O.push({d:t.date||'',s:t.start,t:t.title,l:t.loc,x:t.done,v:'t|'+t.id,ib:!t.date});continue}
+  for(const t of all()){if(t.kind||t.wk)continue;const S1=(t.subs||[]).map(s=>s.t);if(!t.repeat){if(hit(t.title,t.loc||'',t.notes||'',...S1))O.push({d:t.date||'',s:t.start,t:t.title,l:t.loc,x:t.done,v:'t|'+t.id,ib:!t.date});continue}
     let any=false;if(hit(t.title,t.loc||'',t.notes||'',...S1)){const d=nx(t);if(d){const o=get(t.id+'@'+d)||t;O.push({d,s:o.start,t:o.title||t.title,l:t.loc,x:o.done,v:'t|'+t.id+'@'+d,rp:1});any=true}}
     if(!any)for(const[d,o]of Object.entries(t.ov||{}))if(!o.skip&&hit(o.title||'',o.notes||'',...(o.subs||[]).map(s=>s.t)))O.push({d,s:o.start??t.start,t:o.title||t.title,x:o.done,v:'t|'+t.id+'@'+d})}
   if(famOn()&&FC)for(const e of FC.ev)if(hit(fcTi(e),e.loc||'',e.notes||'')&&!S.tasks.get('fc'+fcRoot(e))){const d=e.repeat?nx(e):e.date;if(d)O.push({d,s:e.start,t:fcTi(e),l:e.loc,v:'f|'+d,rp:!!e.repeat,f:1})}
@@ -2765,6 +2795,7 @@ Object.assign(X,{bin:()=>open(binH),binback:binBack,binno:()=>open(binNoH),binno
 Object.assign(X,{resethere:()=>resetHere(),resetany:()=>resetHere(true),sykey:()=>open(sykeyH),sykeygo:sykeyGo,syhid:()=>{saveSY({hid:today()});handBar()},mvgo:()=>{if(!CK)return;CK.off=false;ckSet(true);paint(true)},
   rcwho:()=>SY.rcMe&&SY.rcMe===RC.w?rcWho():open(rcMeH),rcmego:rcMeGo,rs:()=>{RS=null;open(rsH)},rsq:v=>rsLook(v==='h'?Date.now()-36e5:pd(addD(today(),1-v)).getTime()-1000),rsd:()=>{const v=($('#rs-d')||{}).value;if(!okD(v)||v>today()){toast('Pick today or an earlier day');return}rsLook(Math.min(Date.now(),pd(addD(v,1)).getTime()-1000))},
   rsp:()=>{const p=((dlg().querySelector('#rs-p')||{}).value||'').trim();if(!p){toast('Type the passphrase first');return}rsLook(RS.until,p)},rstog:v=>{RS.on.has(v)?RS.on.delete(v):RS.on.add(v);paint()},rsall:()=>{const a=RS.L.every(t=>RS.on.has(t.id));RS.L.forEach(t=>a?RS.on.delete(t.id):RS.on.add(t.id));paint()},rsgo:rsGo});
+X['s-wk']=()=>{const on=!S.set.wk;saveSet({wk:on});if(on){wkKeep({ck:0});wkPull(myS()).then(()=>toast(wkAll().length?'Your busy times are on your days as “Work”':'You have no busy times coming up'),()=>toast('Couldn’t reach GitHub. It will try again.'))}else{wkClear();toast('Work times are off your days')}paint();render()};
 /* ---------- start ---------- */
 dlg().addEventListener('cancel',e=>{const x=$('#d-x');if(x&&x.dataset.a!=='close'){e.preventDefault();X[x.dataset.a]()}});
 dlg().addEventListener('close',()=>{if(dlg().open)return;if(FCD){if(S.date===FCD.at)S.date=FCD.d;FCD=null;FCW='day'}if(GVD)setTimeout(gvDay,500);if(JO&&!JO.busy&&sheet===joH)setTimeout(joBack,0);else setTimeout(()=>joNews().length?joSay():joLook(),700);document.body.append($('#toast'));sheet=null;PR.sub=0;render();/* if what they came from is gone, keep the keyboard on the page instead of dropping it */setTimeout(()=>{const a=document.activeElement;if(!dlg().open&&(!a||a===document.body))$('#view h1')?.focus({preventScroll:true})},0)});
