@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-AZsw+Az8eOMuETNH96jx892UoUDacj73Gbae0kKTugY='; style-src 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' https://*.workers.dev https://api.github.com https://www.googleapis.com; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'"><meta name="referrer" content="no-referrer"><title>Stretch Day</title>
+<html lang="en"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-2DfqtOgD7t3paTJSnlyScZMeXv/hq7MAspNupwHfjk0='; style-src 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' https://*.workers.dev https://api.github.com https://www.googleapis.com; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'"><meta name="referrer" content="no-referrer"><title>Stretch Day</title>
 <meta name="claude:search" content="A visual day planner that lays tasks on a timeline and lets a person reallocate time when a task runs over, needs more time or ends early. It has deadlines that every adjustment respects, an inbox, repeating tasks, replanning, a timer, week and month views and calendar export. Blue header, white timeline, colored task shapes. Also called a time-blocking app, daily planner or schedule app. Free and open source.">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="description" content="A free, open source day planner that lets you reallocate time when plans change.">
@@ -262,6 +262,8 @@ ol.stp li::before{display:none}
 :is(.lo,.hw1,.adr,.fsq,.rfb,.smp,.wi,.upd) .bt.y{background:var(--yel);color:#14182b}:is(.lo,.hw1,.adr) .bt.pr{background:var(--act);color:#fff}
 
 .imc{border-top:1px solid var(--line);padding-top:12px}.imc .seg{margin-bottom:8px}
+
+.bkp{border-top:1px solid var(--line);padding-top:12px}
 </style></head><body>
 <button class="skip" data-a="skip">Skip to your tasks</button><div id="app"><header><div class="top"><div id="ttl"></div><div id="tools" style="display:flex;align-items:center"></div></div><div class="wk" id="wk"></div></header>
 <div id="upd" class="upd" role="status" hidden></div><div id="hof" class="upd" hidden></div>
@@ -580,7 +582,7 @@ function readIcs(txt,fam){const L=txt.replace(/\r?\n[ \t]/g,'').split(/\r?\n/),e
   return[...out.values()]}
 
 /* Change these two with each release. They show in Settings, under About. */
-const VERSION='1.83',RELEASED='2026-12-25';
+const VERSION='1.84',RELEASED='2026-12-26';
 const CFG=window.STRETCH||{},$=s=>document.querySelector(s),esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const ic=n=>'<svg class="i" viewBox="0 0 24 24" aria-hidden="true">'+(ICONS[n]||ICONS.Circle)+'</svg>';
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7),today=()=>dk(new Date()),nowM=()=>{const d=new Date();return d.getHours()*60+d.getMinutes()};
@@ -1304,10 +1306,12 @@ function restApply(){if(PR.n===6)setP(7);const b=new Batch,L=restPlan().off;for(
    GitHub keeps every synced version of this person's file. This opens one, compares it with now, and puts back only what they pick, as new changes. Otherwise their devices, which
    remember deletions, would take it away again. Nothing they have now is removed. */
 let RS=null;
+/* sync is on and has run in the last day, so there are copies to go back to. If it stops working, saving a backup file is offered again. */
+const syKept=()=>syOn()&&Date.now()-(SY.at||0)<864e5;
 const rsSig=t=>JSON.stringify([t.title,t.date||null,t.date?t.start??null:null,t.dur||30,t.notes||'',t.loc||'',t.due||'',t.repeat||null,(t.subs||[]).map(s=>s.t)]),rsWhen=t=>t.repeat?whenS(t)+(t.start!=null?' at '+fm(t.start):''):t.date?dname(t.date)+(t.start!=null?' at '+fm(t.start):', all day'):'Inbox';
 const rsRow=(t,x)=>`<li><button role="checkbox" aria-checked="${RS.on.has(t.id)}" data-a="rstog" data-v="${esc(t.id)}"><i>${ic('Check')}</i><span>${esc(t.title)}<small>${x}</small></span></button></li>`;
 function rsH(){const day=`<div class="f"><span class="lb">Look at your tasks from</span><div class="ch">${[['h','An hour ago'],['1','Yesterday'],['7','A week ago'],['30','A month ago']].map(([v,l])=>bt('rsq',l,'','',v)).join('')}</div></div><div class="f"><label for="rs-d">Or the end of this day</label><div style="display:flex;gap:8px"><input type="date" id="rs-d" max="${today()}" style="flex:1">${bt('rsd','Look')}</div></div>`;
-  if(!RS||RS.busy)return{x:'settings',h:'Restore from an earlier day',b:RS?'<p>Looking…</p>':`<p>Each time you sync, an encrypted copy is kept. Pick a time before the problem. You’ll see what’s missing or different before anything changes.</p>${day}`,f:bt('settings','Back')};
+  if(!RS||RS.busy)return{x:'settings',h:'Restore tasks',b:RS?'<p>Looking…</p>':`${binL().length?`<div class="f"><span class="lb">Deleted in the last 30 days</span>${bt('bin','Recently deleted ('+binL().length+')','','Trash2')}</div>`:''}<p>${binL().length?'<b>Or go back to an earlier day.</b> ':''}Each time you sync, an encrypted copy is kept. Pick a time before the problem. You’ll see what’s missing or different before anything changes.</p>${day}`,f:bt('settings','Back')};
   if(RS.pass)return{x:'rs',h:'Your passphrase from then',b:`<p>That copy was saved with a different passphrase. Type the one you used then.</p><div class="f"><label for="rs-p">Old passphrase</label><input id="rs-p" type="password" autocomplete="off" autocapitalize="off" spellcheck="false"></div>`,f:bt('rs','Back')+bt('rsp','Open it','pr')};
   if(RS.no)return{x:'settings',h:'Restore from an earlier day',b:`<p>${RS.no}</p>${day}`,f:bt('settings','Back')};
   const n=RS.on.size,al=RS.L.length&&RS.L.every(t=>RS.on.has(t.id));return{x:'rs',h:'Your tasks, '+stamp(RS.at).replace(/^(To|Yes)/,x=>x.toLowerCase()),b:!RS.L.length&&!RS.D.length?'<p>Nothing is missing or different. Try an earlier day.</p>':`${RS.L.length?`<div class="f"><span class="lb">Missing now (${RS.L.length}) <button class="lk" data-a="rsall">${al?'Uncheck all':'Check all'}</button></span><ul class="av rst">${RS.L.map(t=>rsRow(t,esc(rsWhen(t))+(t.done?', done':''))).join('')}</ul></div>`:'<p>Nothing is missing.</p>'}
@@ -1608,7 +1612,7 @@ let SEC='';
 const SUB={day:s=>`${fm(s.dayStart)} to ${fm(s.dayEnd)}, ${fd(s.dur)} tasks`,
   timer:s=>`${hosted?'':`Reminders ${remHere()?'on':'off'}, `}${hosted?'Timer sound':'timer sound'} ${s.sound?'on':'off'}`,
   dev:()=>hosted?'Sync, family and your phone':famOn()?'Sync on, sharing with family':syOn()?'Sync on, not sharing with family':'Sync off',
-  cal:()=>'Import, export, '+'save or restore a backup',
+  cal:()=>'Import, export, '+(syKept()?'restore tasks':'save or restore a backup'),
   look:s=>`Text ${({auto:'matches device',1:'normal','1.2':'large','1.4':'larger'})[s.fs]||'matches device'}, ${s.h24?24:12}-hour clock`,
   about:()=>`Version ${VERSION}`};
 const sec=(k,t,b)=>`<details class="st" data-s="${k}" ${SEC===k?'open':''}><summary><span><b>${t}</b><small>${SUB[k](S.set)}</small></span></summary><div>${b}</div></details>`,row=(...b)=>`<div style="display:flex;flex-wrap:wrap;gap:8px">${b.join('')}</div>`;
@@ -1624,13 +1628,13 @@ function setH(){const s=S.set,imp=(id,l,hint)=>`<div class="f"><label for="${id}
   ${sec('dev','Devices and family',`${row(CFG.share?'':bt('sync','Sync and family','','RefreshCw'),instLine(),syOn()?'':bt('hand',hosted?'Move to another device or version':'Hand off to another device','','Share2'))}
   <p class="hint">${S.status==='synced'?'Your tasks are saved to your account and follow you to your other devices.':syOn()?'Sync is on, so your tasks are saved online and on your other devices.':oneDev()+' To use more than one device, turn on sync, or hand your calendar off.'}</p>
   ${famOn()?akaH():''}${CFG.claude?'<claude-share></claude-share>':''}`)}
-  ${sec('cal','Calendars and backup',`${wkH()}<div class="f">${bt('bin','Recently deleted','','Trash2')}<p class="hint" style="margin-top:6px">Tasks you deleted in the last 30 days, in case you want one back.</p></div>
-  ${imp('s-i','Import a calendar (.ics), one or several','')}${feedH()}${bt('guide','Show me how to get my calendar file','','CircleHelp')}${impOf().length?bt('imps','Calendars you imported','','Calendar'):''}
-  <div class="f">${bt('icsx','Export my calendar (.ics)','','CalendarArrowUp')}<p class="hint" style="margin-top:6px">A copy of everything with a date. Google, Apple and Outlook calendars can open it.</p></div>
-  <div class="f">${bt('backup','Save a backup','','ArrowDownToLine')}<p class="hint" style="margin-top:6px">A backup has all your tasks and settings. It isn’t encrypted, so keep it somewhere private.</p></div>
-  ${imp('s-r','Restore a backup','')}
-  ${syOn()?`<div class="f">${bt('rs','Restore from an earlier day','','History')}<p class="hint" style="margin-top:6px">Look at a synced copy from before a mistake, and put back what you want.</p></div>`:''}
-  ${S.status==='synced'||syOn()?'':`<p class="hint">Clearing this site’s data in your browser erases your tasks, so save a backup now and then.${safariTab()?' <b>Safari may also erase them if you don’t open the app for about a week.</b> Putting it on your Home Screen or Dock prevents that.':''}</p>`}`)}
+  ${sec('cal','Calendars and backup',`${wkH()}${imp('s-i','Import a calendar (.ics)','')}
+  <div class="f">${row(bt('guide','How to get my calendar file','','CircleHelp'),impOf().length?bt('imps','Calendars you imported','','Calendar'):'')}</div>${feedH()}
+  <div class="f">${bt('icsx','Export my calendar (.ics)','','CalendarArrowUp')}</div>
+  ${syKept()?`<div class="f bkp"><span class="lb"><b>Restore</b></span>${bt('rs','Restore tasks','','History')}<p class="hint" style="margin-top:6px">Get back something deleted or changed by mistake. Sync keeps copies for you.</p></div>`
+  :`<div class="f bkp"><span class="lb"><b>Backup</b></span>${bt('backup','Save a backup','','ArrowDownToLine')}<p class="hint" style="margin-top:6px">A backup has all your tasks and settings. It isn’t encrypted, so keep it somewhere private.${syOn()&&SY.at?' Sync hasn’t worked for a day, so save one now.':''}</p></div>
+  ${imp('s-r','Restore a backup','')}${syOn()?`<div class="f">${bt('rs','Restore from an earlier day','','History')}</div>`:''}
+  ${S.status==='synced'||syOn()?'':`<p class="hint">Clearing this site’s data in your browser erases your tasks, so save a backup now and then.${safariTab()?' <b>Safari may also erase them if you don’t open the app for about a week.</b> Putting it on your Home Screen or Dock prevents that.':''}</p>`}`}`)}
   ${sec('look','Text and display',`<div class="f"><span class="lb">Text size</span>${chips('s-fs',[['auto','Match device'],['1','Normal'],['1.2','Large'],['1.4','Larger']],s.fs)}</div>
   ${tog('s-easy','Easier-to-read letters and spacing',s.easy)}${tog('s-h24','24-hour clock',s.h24)}${tog('s-week0','Week starts on Monday',s.week0===1)}`)}
   ${sec('about','About and reset',`<div><p>Stretch Day, version ${VERSION}</p><p class="hint">Released ${D(RELEASED,{month:'long',day:'numeric',year:'numeric'})}</p></div>
@@ -1647,7 +1651,7 @@ function advH(){if(hosted)return'';const L=[];
   return L.length?`<section class="adv"><h4>Advanced features that need setup</h4><p class="hint">You don’t need these to use Stretch Day.</p><ul>${L.map(([t,d,a,l])=>`<li><b>${t}.</b> ${d}${l?` <button class="lk" data-a="${a}">${l}</button>`:''}</li>`).join('')}</ul></section>`:''}
 function helpH(){const rw=x=>rowH({id:x.k,key:x.k,subs:[],date:today(),...x},565),demo=h=>`<div class="demo" inert aria-hidden="true">${h}</div>`,it=(h,l,d)=>`<section><h4>${h}</h4><ul>${l.map(x=>`<li>${x}</li>`).join('')}</ul>${d?demo(d):''}</section>`;
   return{h:'How to use Stretch Day',b:`${bt('practice','Try it for two minutes','y','Play')}${bt('guide','Import my calendar','','Calendar')}${instLine()}<div class="hp">
-  ${it('Your day',['The blue line shows the time now.','Tap a task to see what you can do with it. Tap it again, or press and hold, to open it.','Tap its circle when you finish it.','Too much to look at? Tap <b>Now</b> at the bottom to see only what’s on now and what’s next. <b>All</b> brings the rest back.','On a phone, swipe left or right to see the next day or the one before.','Deleted something by mistake? Tap <b>Undo</b> right away, or find it later in Settings, under Calendars and backup, in <b>Recently deleted</b>.'],rw({k:'a',title:'Write report',start:540,dur:60,icon:'PenLine',color:0,act:true}))}
+  ${it('Your day',['The blue line shows the time now.','Tap a task to see what you can do with it. Tap it again, or press and hold, to open it.','Tap its circle when you finish it.','Too much to look at? Tap <b>Now</b> at the bottom to see only what’s on now and what’s next. <b>All</b> brings the rest back.','On a phone, swipe left or right to see the next day or the one before.','Deleted something by mistake? Tap <b>Undo</b> right away, or later tap '+ic('Search')+', then <b>Recently deleted</b>.'],rw({k:'a',title:'Write report',start:540,dur:60,icon:'PenLine',color:0,act:true}))}
   ${it('Add a task',['Tap <b>+</b>, type it, like “Gym 6pm for 45 min”, and press Enter. Dates work too, like “Dentist Jan 5 3pm”. For more choices, tap the '+ic('SlidersHorizontal')+' button beside the box.'+'','Without a time, it goes in your next free time.','In a task’s details, pick how long it takes, or pick when it ends.','<b>Appointments, classes and meetings stay put.</b> They show a '+ic('Lock')+' lock, and your other tasks move around them. Everything else can move if your day changes.','After you add something with a time, the message says which it is. Tap <b>Keep it fixed</b> or <b>Let it move</b> to switch.','For something that repeats, type the days, like “Class MWF 9am” or “Meeting every other Tuesday 2pm”.','If the app can’t read a date or time, it says so and puts the task in your Inbox.'])}
   ${it('Need more time?',['When a task’s time runs out, tap <b>Need more time</b> on it. To change it sooner, open the task and find the same button there.','Pick how much. The app chooses where the time comes from, and <b>Change</b> shows other ways. Then tap <b>Apply</b>.'])}
   ${it('Done early?',['Tap the circle. Then tap <b>Use that time</b>.'])}
@@ -2171,7 +2175,7 @@ function imrGo(){const n=IMR&&impOf().find(x=>x[0]===IMR.k);if(!n)return;const b
    So does something they added themselves at just the same time. Anything else at once is a real clash, and shows as one. A block they delete stays gone ('wkno'). */
 let WKC={},wkT=0;try{WKC=JSON.parse(localStorage.getItem(LS+'-work')||'{}')||{}}catch(e){}
 const wkKeep=o=>{WKC={...WKC,...o};try{localStorage.setItem(LS+'-work',JSON.stringify(WKC))}catch(e){}};
-const wkH=()=>!hosted&&famOn()&&(WKC.ev||S.set.wk)?`<div class="f">${tog('s-wk','Show my work calendar’s busy times',S.set.wk)}<p class="hint" style="margin-top:6px">They show as “Work”, with no titles, and update about once an hour. An event you import covers the Work at its time.</p></div>`:'';
+const wkH=()=>!hosted&&famOn()&&WKC.ev?`<div class="f">${tog('s-wk','Show my work calendar’s busy times',S.set.wk)}<p class="hint" style="margin-top:6px">They show as “Work”, with no titles, and update about once an hour. An event you import covers the Work at its time.</p></div>`:'';
 async function wkPull(me){if(!SY.fam||!S.set.wk&&Date.now()-(WKC.ck||0)<36e5)return;const r=await ghGet('work/'+me+'.json');
   if(!r)wkKeep({ck:Date.now(),sha:'',ev:null});else if(r.sha!==WKC.sha||!WKC.ev){let o;try{o=await unseal(r.data,SY.fam)}catch(e){return}if(!o||typeof o.ics!=='string'||!/BEGIN:VCALENDAR/.test(o.ics))return;
     wkKeep({ck:Date.now(),sha:r.sha,ev:readIcs(o.ics,true).filter(e=>e.start!=null&&!e.to&&e.dur<=1440).map(({date,start,dur,repeat,ov})=>({date,start,dur,...(repeat?{repeat}:{}),...(ov?{ov}:{})}))})}else wkKeep({ck:Date.now()});wkMake()}
