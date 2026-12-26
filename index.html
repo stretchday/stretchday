@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-I7xJUixpZpByrR6DeCWHXEXbk53BInv/qODHr+ZNO/4='; style-src 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' https://*.workers.dev https://api.github.com https://www.googleapis.com; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'"><meta name="referrer" content="no-referrer"><title>Stretch Day</title>
+<html lang="en"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-m2u//akYwEZbUZ4aPgERAFV/HG+lpEr2wBo/GNOzboc='; style-src 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' https://*.workers.dev https://api.github.com https://www.googleapis.com; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'"><meta name="referrer" content="no-referrer"><title>Stretch Day</title>
 <meta name="claude:search" content="A visual day planner that lays tasks on a timeline and lets a person reallocate time when a task runs over, needs more time or ends early. It has deadlines that every adjustment respects, an inbox, repeating tasks, replanning, a timer, week and month views and calendar export. Blue header, white timeline, colored task shapes. Also called a time-blocking app, daily planner or schedule app. Free and open source.">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="description" content="A free, open source day planner that lets you reallocate time when plans change.">
@@ -584,7 +584,7 @@ function readIcs(txt,fam){const L=txt.replace(/\r?\n[ \t]/g,'').split(/\r?\n/),e
   return[...out.values()]}
 
 /* Change these two with each release. They show in Settings, under About. */
-const VERSION='1.86',RELEASED='2026-12-26';
+const VERSION='1.87',RELEASED='2026-12-26';
 const CFG=window.STRETCH||{},$=s=>document.querySelector(s),esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const ic=n=>'<svg class="i" viewBox="0 0 24 24" aria-hidden="true">'+(ICONS[n]||ICONS.Circle)+'</svg>';
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7),today=()=>dk(new Date()),nowM=()=>{const d=new Date();return d.getHours()*60+d.getMinutes()};
@@ -2178,13 +2178,19 @@ function imrGo(){const n=IMR&&impOf().find(x=>x[0]===IMR.k);if(!n)return;const b
 let NT=null;
 const ntKey=k=>{const m=String(k||'').match(/^(.+?)~(?:due|\d+)$/),q=m?m[1]:String(k||'');if(/^(gv|look|test)/.test(q)&&!get(q))return'';const t=q.startsWith('jt')?joTask(q.slice(2)):get(q);return t?t.key||t.id:''};
 async function ntLook(){if(hosted||!window.caches)return;let o=null;try{const c=await caches.open('stretch-day'),r=await c.match('nt-tap');if(!r)return;await c.delete('nt-tap');o=await r.json()}catch(e){return}
-  if(!o||typeof o!=='object'||!(Date.now()-o.at<6e5))return;const f=(x,n)=>String(x||'').slice(0,n),n={h:f(o.h,200),b:f(o.b,400),k:f(o.k,120)};if(!n.h)return;
-  if(/^look/.test(n.k)){if(!sheet){S.date=today();S.view='day';render()}return}
-  if(sheet&&sheet!==ntH){toast(n.h,[['See it',()=>{NT=n;open(ntH)}]]);return}NT=n;open(ntH)}
+  if(!o||typeof o!=='object'||!(Date.now()-o.at<6e5))return;const f=(x,n)=>String(x||'').slice(0,n),n={h:f(o.h,200),b:f(o.b,400),k:f(o.k,120)};if(n.h)ntShow(n);return!!n.h}
+/* the words for one, worked out from the person's own list */
+const ntOf=k=>{const n={k:String(k||'').slice(0,120),h:'',b:''};if(n.k==='test')return{...n,h:'It works',b:'Stretch Day can remind you on this device.'};if(/^gv/.test(n.k))return{...n,h:'Tasks you gave',b:'Something changed with a task you gave.'};
+  const x=remList().find(x=>x.k===n.k),q=ntKey(n.k),t=q&&get(q);if(x)return{...n,h:x.h,b:x.b};if(t)return{...n,h:t.title,b:t.start!=null&&t.date?dname(t.date)+' at '+fm(t.start)+(t.loc?', '+t.loc:''):''};return{...n,h:'Stretch Day',b:/^jt/.test(n.k)?'A joint task changed.':''}};
+function ntHash(){const m=location.hash.match(/^#nt=([^&]{1,400})$/);if(!m)return false;let k='';try{k=decodeURIComponent(m[1])}catch(e){}try{history.replaceState(null,'',location.pathname+location.search)}catch(e){}if(k)ntShow(ntOf(k));return true}
+/* opening the app soon after a reminder shows it, however the app was opened, because some phones never say which notification was tapped */
+const NTS=LS+'-nts',ntSaw=()=>lsL(NTS,j=>Array.isArray(j)?j:[]),ntSee=k=>{try{localStorage.setItem(NTS,JSON.stringify([...ntSaw().filter(x=>x!==k),k].slice(-60)))}catch(e){}};
+function ntDue(){if(!SY.pon||!syOn()||busyNow())return;const n=Date.now(),o=ntSaw(),x=remList().filter(x=>x.t<=n&&n-x.t<9e5&&!/^look/.test(x.k)&&!o.includes(x.k)).pop();if(x)ntShow(x)}
+function ntShow(n){ntSee(n.k);if(/^look/.test(n.k)){if(!sheet){S.date=today();S.view='day';render()}return}if(sheet&&sheet!==ntH){toast(n.h,[['See it',()=>{NT=n;open(ntH)}]]);return}NT=n;open(ntH)}
 function ntH(){const n=NT||{h:'',b:'',k:''},k=ntKey(n.k),t=k&&get(k),gv=/^gv/.test(n.k),jt=/^jt/.test(n.k);return{x:'close',h:esc(n.h),b:`<p>${esc(n.b)}</p>${t&&t.done?'<p class="hint">You’ve checked this off.</p>':!t&&!gv&&!jt&&n.k!=='test'?'<p class="hint">It’s no longer on your day.</p>':''}`,
   f:gv?bt('close','Close')+bt('gave','Tasks you gave','pr'):t?(t.done||jt?bt('close','Close'):bt('ntdone','Done','','Check'))+bt('ntgo','See it on my day','pr'):bt('close','Okay','pr')}}
 function ntGo(){const k=NT&&ntKey(NT.k),t=k&&get(k);NT=null;close();if(!t)return;if(!t.date){S.date=today();S.view='day';render();toast(`“${t.title}” is in your Inbox`);return}S.date=t.date;S.view='day';if(S.set.nowOnly)saveSet({nowOnly:false});render();const e=document.querySelector(`#view [data-k="${CSS.escape(t.key||k)}"]`);if(e){e.scrollIntoView({block:'center'});SEL={k:t.key||k,i:0};barFit()}}
-function ntStart(){if(hosted||!('serviceWorker'in navigator))return;navigator.serviceWorker.addEventListener('message',e=>{if(e.data==='nt')ntLook()});document.addEventListener('visibilitychange',()=>{if(!document.hidden)ntLook()});ntLook()}
+function ntStart(){if(hosted)return;const go=()=>{if(!ntHash())ntLook().then(x=>{if(!x)setTimeout(ntDue,400)})};if('serviceWorker'in navigator)navigator.serviceWorker.addEventListener('message',e=>{if(e.data==='nt')ntLook()});addEventListener('hashchange',ntHash);document.addEventListener('visibilitychange',()=>{if(!document.hidden)go()});go()}
 /* ---- busy times from work ----
    A GitHub job can save when someone is busy in their work calendar, with no titles, as work/<name>.json, locked with the family passphrase. Their own Stretch Day turns that into
    fixed "Work" blocks for the next four months. It turns on by itself the first time, and they can turn it off. An event they imported from a calendar file covers the block at its time, and only what's left over shows.
@@ -2611,7 +2617,8 @@ const remB=u=>b64e(new Uint8Array(u)).replace(/\+/g,'-').replace(/\//g,'_').repl
 const remMine=()=>((SY.pd||{})[SY.did]||{}),remOn=()=>!!SY.pon,remUrl=s=>{const m=String(s||'').trim().toLowerCase().match(/^(?:https:\/\/)?((?:[a-z0-9-]+\.)+workers\.dev)\/?$/);return m?'https://'+m[1]:''};
 async function remAsk(path,o,P=SY.ps){const c=new AbortController,t=setTimeout(()=>c.abort(),15000);try{const q=await fetch(P.url+path,{method:'POST',signal:c.signal,cache:'no-store',headers:{authorization:'Bearer '+P.key,'content-type':'application/json'},body:JSON.stringify(o)});let j={};try{j=await q.json()}catch(e){}if(!q.ok)throw{rem:q.status};return j}finally{clearTimeout(t)}}
 /* lock one message for one device (the standard for web notifications, RFC 8291) */
-async function remLock(o,dv,eph){const te=new TextEncoder,ua=remU(dv.p),au=remU(dv.a),cat=(...L)=>{const n=new Uint8Array(L.reduce((a,x)=>a+x.length,0));let i=0;for(const x of L){n.set(x,i);i+=x.length}return n},hk=async(ikm,salt,info,n)=>new Uint8Array(await crypto.subtle.deriveBits({name:'HKDF',hash:'SHA-256',salt,info},await crypto.subtle.importKey('raw',ikm,'HKDF',false,['deriveBits']),n*8));
+const remMsg=o=>({web_push:8030,notification:{title:String(o.h||'Stretch Day'),body:String(o.b||''),navigate:location.origin+location.pathname+'#nt='+encodeURIComponent(String(o.k||'look')),tag:String(o.k||'look')},...o});
+async function remLock(o0,dv,eph){const o=remMsg(o0);const te=new TextEncoder,ua=remU(dv.p),au=remU(dv.a),cat=(...L)=>{const n=new Uint8Array(L.reduce((a,x)=>a+x.length,0));let i=0;for(const x of L){n.set(x,i);i+=x.length}return n},hk=async(ikm,salt,info,n)=>new Uint8Array(await crypto.subtle.deriveBits({name:'HKDF',hash:'SHA-256',salt,info},await crypto.subtle.importKey('raw',ikm,'HKDF',false,['deriveBits']),n*8));
   const pub=new Uint8Array(await crypto.subtle.exportKey('raw',eph.publicKey)),sec=new Uint8Array(await crypto.subtle.deriveBits({name:'ECDH',public:await crypto.subtle.importKey('raw',ua,{name:'ECDH',namedCurve:'P-256'},false,[])},eph.privateKey,256)),ikm=await hk(sec,au,cat(te.encode('WebPush: info\0'),ua,pub),32),salt=crypto.getRandomValues(new Uint8Array(16));
   const key=await crypto.subtle.importKey('raw',await hk(ikm,salt,te.encode('Content-Encoding: aes128gcm\0'),16),'AES-GCM',false,['encrypt']),iv=await hk(ikm,salt,te.encode('Content-Encoding: nonce\0'),12),m=te.encode(JSON.stringify(o)),pad=new Uint8Array(Math.ceil((m.length+1)/256)*256);pad.set(m);pad[m.length]=2;
   return remB(cat(salt,new Uint8Array([0,0,16,0,pub.length]),pub,new Uint8Array(await crypto.subtle.encrypt({name:'AES-GCM',iv},key,pad))))}
@@ -2645,7 +2652,7 @@ async function remSync(me){if(!SY.fam)return;const f=await ghGet('cal/push.json'
     if(SY.pon&&remCan()){if(Notification.permission!=='granted')saveSY({pon:false,perr:'Notifications are turned off for Stretch Day in this device’s settings.'});else{const j=(await remSub()).toJSON(),n={ep:j.endpoint,p:j.keys.p256dh,a:j.keys.auth,n:remName(),ph:isPhone()?1:0},w=remMine();if(w.ep!==n.ep||w.p!==n.p||w.a!==n.a)await remDevs(me,d=>{d[SY.did]={...n,at:Date.now()}})}}
     const L=Object.entries(SY.pd||{}).filter(([,d])=>!d.x&&d.ep);if(!L.length){saveSY({perr:SY.pon?SY.perr:''});return}
     const list=remList(),js=JSON.stringify(list),now=Date.now(),have=(await remAsk('/have',{ids:L.map(x=>x[0])})).h||{};
-    for(const[id,d]of L){const h=remB(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(js+d.ep+d.p+SY.ps.key)));if(have[id]===h)continue;const eph=await remEph(),items=[];for(const x of list)if(x.t>now)items.push({t:x.t,b:await remLock({h:x.h,b:x.b,k:x.k},d,eph)});await remAsk('/set',{id,ep:d.ep,h,items})}
+    for(const[id,d]of L){const h=remB(await crypto.subtle.digest('SHA-256',new TextEncoder().encode('n2'+js+d.ep+d.p+SY.ps.key)));if(have[id]===h)continue;const eph=await remEph(),items=[];for(const x of list)if(x.t>now)items.push({t:x.t,b:await remLock({h:x.h,b:x.b,k:x.k},d,eph)});await remAsk('/set',{id,ep:d.ep,h,items})}
     saveSY({perr:SY.pon||!remMine().x?'':SY.perr,pat:Date.now()})}
   catch(e){saveSY({perr:e&&e.rem===401?'The reminder service didn’t accept this family’s key.':e&&e.rem?'The reminder service had a problem ('+e.rem+'). It will try again.':'Couldn’t reach the reminder service. It will try again.'})}
   if(sheet===remH&&!/^(INPUT)$/.test((document.activeElement||{}).tagName))paint()}
