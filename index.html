@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-uSaZQJ3+ClK3EcXWmeUDT/5cwODb/ARaHbbNXqM/9N8='; style-src 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' https://*.workers.dev https://api.github.com https://www.googleapis.com; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'"><meta name="referrer" content="no-referrer"><title>Stretch Day</title>
+<html lang="en"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-y8UXQKhMj19DG2XTePVhE0aKAuTKCFWnP2b8wLYd26c='; style-src 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' https://*.workers.dev https://api.github.com https://www.googleapis.com; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'"><meta name="referrer" content="no-referrer"><title>Stretch Day</title>
 <meta name="claude:search" content="A visual day planner that lays tasks on a timeline and lets a person reallocate time when a task runs over, needs more time or ends early. It has deadlines that every adjustment respects, an inbox, repeating tasks, replanning, a timer, week and month views and calendar export. Blue header, white timeline, colored task shapes. Also called a time-blocking app, daily planner or schedule app. Free and open source.">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="description" content="A free, open source day planner that lets you reallocate time when plans change.">
@@ -653,7 +653,7 @@ function readIcs(txt,fam){const L=txt.replace(/\r?\n[ \t]/g,'').split(/\r?\n/),e
   return[...out.values()]}
 
 /* Change these two with each release. They show in Settings, under About. */
-const VERSION='2.11',RELEASED='2026-12-29';
+const VERSION='2.12',RELEASED='2026-12-29';
 const CFG=window.STRETCH||{},$=s=>document.querySelector(s),esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const ic=n=>'<svg class="i" viewBox="0 0 24 24" aria-hidden="true">'+(ICONS[n]||ICONS.Circle)+'</svg>';
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7),today=()=>dk(new Date()),nowM=()=>{const d=new Date();return d.getHours()*60+d.getMinutes()};
@@ -687,7 +687,7 @@ function stampDays(doc,was){const m=doc.mt,W=was||{};if(doc.done){if(!W.done)doc
   for(const d of new Set([...Object.keys(a),...Object.keys(b)])){if(!!a[d]!==!!b[d]||J(a[d])!==J(b[d]))ot[d]=m;if(b[d]){const{dt,...q}=b[d];ov[d]=q.done?{...q,dt:a[d]&&a[d].done?a[d].dt||0:m}:q}}
   return{...doc,...(doc.ov?{ov}:{}),ot}}
 /* one task from two devices: the newer copy, but each day of a repeating one keeps its own latest change */
-function tkMerge(a,b){const[n,o]=(b.mt||0)>(a.mt||0)?[b,a]:[a,b];
+function tkMerge(a,b){const[n,o]=(b.mt||0)>(a.mt||0)?[b,a]:[a,b];if(n.kind==='dropseen'&&o.kind==='dropseen')return mergeDropSeen(n,o);
   if((n.kind==='fcans'||n.kind==='famsame')&&n.a&&o.a){const N=n.t||{},O=o.t||{},A={},t={};let ch=false;for(const k of[...new Set([...Object.keys(n.a),...Object.keys(o.a)])].sort()){const p=N[k]||0,q=O[k]||0,u=q>p||!(k in n.a);if(u)ch=true;A[k]=(u?o:n).a[k]??null;if(p||q)t[k]=Math.max(p,q)}return ch?{...n,a:A,t}:n}
   if(!n.repeat||!o.repeat||!n.ot||!o.ot)return n;const N=n.ov||{},O=o.ov||{},ov={},ot={};let ch=false;for(const d of[...new Set([...Object.keys(N),...Object.keys(O),...Object.keys(n.ot),...Object.keys(o.ot)])].sort()){const p=n.ot[d]||0,q=o.ot[d]||0,v=q>p?O[d]:N[d];if(q>p)ch=true;if(p||q)ot[d]=Math.max(p,q);if(v)ov[d]=v}
   return ch?{...n,ov,ot}:n}
@@ -1949,7 +1949,7 @@ const X={ttog(v){TG.off[v]=!TG.off[v];paint()},tightgo(){const p=tightPlan(TG.d,
   caltk(v){const c=calItems(true).find(x=>x.k===v);if(!c)return;const D0=calDoc();store('sync',{m:{},...D0,id:'sync',kind:'sync',n:D0.n||NID,nd:D0.nd||today(),tk:{...(D0.tk||{}),[v]:!c.on}});paint()},caln(v){saveSet({calN:+v});paint()},scala(v){saveSet({calAlert:+v});paint()},calgo(){pushCal()},calall(){pushCal(true)},
   's-dur'(v){saveSet({dur:+v});paint()},copyday(){open(()=>({h:'Copy '+dname(S.date),b:`<div class="f"><label for="cd">Copy every task to</label><input type="date" id="cd" value="${addD(S.date,1)}"></div>`,f:bt('docopy','Copy tasks','pr')}))},docopy(){const d=$('#cd').value;if(!d)return;const b=new Batch;day(S.date).forEach(t=>{const n={...t,id:uid(),date:d,done:false,subs:(t.subs||[]).map(s=>({...s,d:false}))};delete n.repeat;delete n.ov;delete n.ics;delete n.series;delete n.open;delete n.from;delete n.mv;delete n.cal;delete n.rf;delete n.sent;delete n.jg;delete n.wf;delete n.wn;if(n.due&&n.due<d){delete n.due;delete n.dueT}b.put(n)});const n=b.m.size;S.date=d;close();commit(b,pl(n,'task')+' copied')},
   shareday(){const x=dname(S.date)+'\n'+day(S.date).map(t=>(t.start==null?'All day':t.segs.map(([a,b])=>fm(a)+' to '+fm(b)).join(', '))+'  '+t.title+(t.loc?' ('+t.loc+')':'')+(trv(t)?', leave at '+fm(leaveAt(t)):'')).join('\n');navigator.clipboard.writeText(x).then(()=>{close();toast('Copied')},()=>toast('Copying isn’t allowed here'))},
-  async backup(){if(await giveFile('stretch-day-backup-'+today()+'.json',JSON.stringify({app:'stretch-day',v:1,tasks:[...S.tasks.values()].filter(d=>!SYX.has(d.kind))}),'application/json'))toast('Backup saved')},
+  async backup(){if(await giveFile('stretch-day-backup-'+today()+'.json',JSON.stringify({app:'stretch-day',v:1,tasks:[...S.tasks.values()].filter(d=>!SYX.has(d.kind)&&!/^drop(key|sign|dir|seen)$/.test(d.kind||''))}),'application/json'))toast('Backup saved')},
   source(){open(()=>({h:'Source code',b:'<p>This page is the whole app, so its source is its own code. You can save a copy to read, change or host.</p><p class="hint">GNU AGPL 3.0: gnu.org/licenses/agpl-3.0</p>',f:bt('srcdl','Download the source','pr')}))},async srcdl(){await giveFile('stretch-day.html',SRC,'text/html')},
 
   };
@@ -2233,7 +2233,7 @@ async function ghPut(p,data,sha,message){const r=await gh('/contents/'+p,{method
 /* GitHub refuses a save when another one lands at the same moment (409), so these try again and never count a refused one as done */
 const syPause=n=>new Promise(f=>setTimeout(f,300*(n+1)+Math.random()*300));
 async function ghDel(p,sha){for(let n=0;n<4;n++){const r=await gh('/contents/'+p,{method:'DELETE',body:JSON.stringify({message:'Stretch Day: stop sharing',sha})});if(r.ok||r.status===404)return true;if(r.status!==409&&r.status!==422)throw ghErr(r);await syPause(n);const g=await ghGet(p);if(!g)return true;sha=g.sha}throw{st:409}}
-async function ghKeep(p,o,message){for(let n=0;n<4;n++){const r=await ghGet(p);if(await ghPut(p,await seal(o,SY.fam,r?b64d(r.data.salt):null),r&&r.sha,message))return true;await syPause(n)}return false}
+async function ghKeep(p,o,message){for(let n=0;n<4;n++){let r;try{r=await ghGet(p)}catch(e){if(!e||!e.dm)throw e;r={sha:e.sha}}if(await ghPut(p,await seal(o,SY.fam,r&&syShape(r.data)?b64d(r.data.salt):null),r&&r.sha,message))return true;await syPause(n)}return false}
 async function ghList(dir){const r=await gh('/contents/'+dir);if(r.status===404)return[];if(!r.ok)throw ghErr(r);return(await r.json()).filter(x=>x.type==='file'&&/\.json$/.test(x.name)).map(x=>x.name)}
 /* ---- what someone shares: their next month, with titles or just busy times ---- */
 /* what family never sees by name, even when the rest of the day is shown in full: anything from an imported calendar, which can hold other people's names, unless its owner chose to show
@@ -2284,10 +2284,10 @@ async function sykeyGo(){const i=dlg().querySelector('#sy-k'),t=(i&&i.value||'')
 async function syRun(){if(!syOn()||PR.n)return;if(syBusy){syAgain=syAgain||true;return}syBusy=true;syWait=false;syAt=Date.now();
   if(!SY.fx)saveSY({shH:undefined,gfH:undefined,fx:1}); /* once: versions before 1.58.4 could miss a refused save, so send these again */
   try{const me=sySlug(S.set.syName),path=`people/${me}.json`;
-    for(let n=0;n<4;n++){const{rem,R,fix}=await syOwn(path,me);syJoin(me,R);syApply(syMerge(syLocal(),R));const out=syLocal();
+    for(let n=0;n<4;n++){const{rem,R,fix}=await syOwn(path,me);syJoin(me,R);syApply(keepMySyncName(syMerge(syLocal(),R)));const out=syLocal();
       if(rem&&!fix&&sySame(out,R))break;if(await ghPut(path,await seal(out,SY.pass,rem&&!fix?b64d(rem.data.salt):null),rem&&rem.sha,'Stretch Day: '+me)){if(fix){saveSY({rep:Date.now()});toast('Your synced copy on GitHub was damaged. It’s repaired, and your tasks are fine.')}break}if(n===3)throw{st:409};await syPause(n)}
     let bad=null;if(remQ){remQ=false;try{await remSync(me)}catch(e){}}
-    for(const f of[syShare,syPrefs,rcStat,famPull,inboxPull,movesPull,joPush,famCalPull,ownSync,fcAuto,dupJoin,ordSync,fdSync,wkPull,remSync,ansSync,gvPull,gtRun,gvWait,evenSync])try{await f(me)}catch(e){if(!bad||bad.dmg)bad=e&&(e.st||e.name==='TypeError'&&/fetch|network|load/i.test(e.message))?e:{dmg:1}}
+    for(const f of[syShare,syPrefs,shareMyDropKey,rcStat,famPull,inboxPull,collectDrops,movesPull,joPush,famCalPull,ownSync,fcAuto,dupJoin,ordSync,fdSync,wkPull,remSync,ansSync,gvPull,updateSending,gtRun,giveDropsAgain,gvWait,evenSync])try{await f(me)}catch(e){if(!bad||bad.dmg)bad=e&&(e.st||e.name==='TypeError'&&/fetch|network|load/i.test(e.message))?e:{dmg:1}}
     if(bad&&!bad.dmg)throw bad;saveSY({at:Date.now(),f0:0,ek:'',err:OW.bad?'Some family events can’t be read. Check that you use the same family passphrase as everyone else.':bad?'One of your family’s files is damaged, so part of the family view may be missing. Your own tasks are synced.':''})}
   catch(e){const[ek,err]=syWhy(e);saveSY({err,ek,...(navigator.onLine===false?{}:{f0:SY.f0||Date.now()})})}
   syBusy=false;handBar();if(sheet===syncH)syPaint();if(sheet===ntH&&NT&&ntNew(NT.k)){giftPlace();paint()}if(syAgain){const q=syAgain;syAgain=false;q==='now'?syRun():syDirty()}}
@@ -2718,18 +2718,18 @@ async function famPull(me){if(!SY.fam){FAM=[];FAMN=[];return}const L=[],sf=await
 /* tasks family members gave you: they arrive on your day, or in your inbox if their day has passed */
 async function inboxPull(me){if(!SY.fam)return;const got=[];for(const f of await ghList('inbox/'+me)){let r,g;try{r=await ghGet(`inbox/${me}/${f}`);if(!r)continue;g=await unseal(r.data,SY.fam)}catch(e){if(e&&e.st)throw e;continue}if(takeGift(g,f))got.push(g);await ghDel(`inbox/${me}/${f}`,r.sha)}if(got.length)giftPlace()}
 function takeGift(g,f){if(f&&g&&g.task&&(S.set.gifts||'yes')==='no')ansOff(g,f);const id=f?'g'+f.replace(/\W|json$/g,'').slice(0,40):uid();if(f&&(S.tasks.has(id)||((S.tasks.get('tomb')||{}).z||{})[id]))return false; /* already taken on another device */
-  const x=g&&g.task;if(!x||typeof x.title!=='string'||(S.set.gifts||'yes')==='no')return false;const by=String(g.by||'family').slice(0,40),t=cleanT({...x,id,at:Date.now(),done:false,date:null,start:null,color:(past(x.title).pop()||guess(x.title)||{}).color||0,gq:{by,date:x.date||null,start:x.date&&x.start!=null?x.start:null,...(x.joint?{j:1}:{})},gf:by,...(typeof g.gid==='string'&&/^\w{8,40}$/.test(g.gid)?{gi:g.gid}:{}),...(ansR(g.rp)?{gr:g.rp}:{}),notes:`From ${by}.`+(x.notes?'\n'+x.notes:'')});if(!t)return false;if(t.jg){const J=joClean(t.jg,g.jt);if(J)store(J.id,{...J,s:joSlot({...t,date:x.date||null,start:x.start})});else delete t.jg}if(f&&giftAgain(t,g))return false;store(t.id,t);return true}
+  const x=g&&g.task;if(!x||typeof x.title!=='string'||(S.set.gifts||'yes')==='no')return false;const by=String(g.by||'family').slice(0,40),t=cleanT({...x,id,at:Date.now(),done:false,date:null,start:null,color:(past(x.title).pop()||guess(x.title)||{}).color||0,gq:{by,date:x.date||null,start:x.date&&x.start!=null?x.start:null,...(x.joint?{j:1}:{})},gf:by,...(typeof g.gid==='string'&&/^\w{8,40}$/.test(g.gid)?{gi:g.gid}:{}),...(ansR(g.rp)?{gr:g.rp}:{}),notes:`From ${by}.`+(x.notes?'\n'+x.notes:'')});if(!t)return false;for(const k of['giveTo','gtg','wf','wn','gs'])delete t[k];if(typeof g.sl==='string'&&g.sl&&sySlug(g.sl)===g.sl)t.gs=g.sl;if('loc'in t&&typeof t.loc!=='string')delete t.loc;if(t.jg){const J=joClean(t.jg,g.jt);if(J)store(J.id,{...J,s:joSlot({...t,date:x.date||null,start:x.start})});else delete t.jg}if(f&&giftAgain(t,g))return false;store(t.id,t);return true}
 /* a given task they haven't planned: still asking, or in the Inbox. When it's replaced or already done, it goes quietly, and the giver isn't told it was turned down. */
 const giftOpen=o=>!o.done&&(!!o.gq||!o.date),giftIs=o=>!o.kind&&!o.demo&&!o.repeat&&/^g\w{8,40}$/.test(o.id)&&!!(o.gf||o.gq),
   giftGo=o=>{const k='wd'+o.id.slice(1);store(k,{id:k,kind:'gwd',at:Date.now()});store(o.id,null);if(sheet===editH&&E&&E.t.id===o.id)close()};
 /* the same task given again. Returns true when the one they already have on a day takes the new one's place. */
-function giftAgain(t,g){const R=new Set((Array.isArray(g.rep)?g.rep:[]).filter(x=>typeof x==='string')),q=t.gq,by=low(nmF(t.gf));let kept=false;
-  for(const o of[...S.tasks.values()]){if(!giftIs(o)||o.done||o.id===t.id)continue;const mine=R.has(o.id.slice(1))||!!o.gi&&R.has(o.gi);
+function giftAgain(t,g){const R=new Set((Array.isArray(g.rep)?g.rep:[]).filter(x=>typeof x==='string')),q=t.gq,by=low(nmF(t.gf));let kept=false;for(const k of R)noteTakenBack(k,t.gf,t.gs);
+  for(const o of[...S.tasks.values()]){if(!giftIs(o)||o.done||o.id===t.id)continue;const mine=(t.gs&&o.gs?t.gs===o.gs:low(nmF(o.gf||o.gq.by))===by)&&(R.has(o.id.slice(1))||!!o.gi&&R.has(o.gi));
     if(giftOpen(o)){if(mine||low(nmF(o.gf||o.gq.by))===by&&low(o.title)===low(t.title)&&(o.gq?(o.gq.date||null)===q.date:!q.date||(o.notes||'').includes('They asked for '+D(q.date,{weekday:'short',month:'short',day:'numeric'}))))giftGo(o)}
     else if(mine){if(!kept&&(!q.date||o.date===q.date&&(!t.jg||o.start===q.start&&(o.dur||30)===(t.dur||30)))){kept=true;const{jg,...p}=o;store(o.id,{...p,gi:t.gi||o.gi,...(t.gr?{gr:t.gr}:{}),...(t.jg?{jg:t.jg}:{})})}else giftGo(o)}}
   return kept}
 /* the giver finished it */
-function giftWd(g){const k=typeof g.wd==='string'?g.wd:'',by=String(g.by||'Family').slice(0,40);if(!/^\w{8,40}$/.test(k))return;const fk=[...S.tasks.values()].find(t=>t&&!t.kind&&(t.gfi===k||t.gfi&&t.gi===k));if(fk){if(g.tb){const{gfi,gf,gr,gi,jg,...r0}=fk;store(fk.id,r0);render()}return}const o=[...S.tasks.values()].find(o=>giftIs(o)&&(o.id==='g'+k||o.gi===k));if(o&&g.tb){if(o.done)return;const aq=!!o.gq;giftGo(o);render();if(aq){if(sheet===X.ib)paint();return}nwT(`${by} took back “${o.title}”, so it’s off your list`);return}if(!o||!giftOpen(o))return;giftGo(o);render();nwT(`${by} finished “${o.title}”, so it’s out of your Inbox`)}
+function giftWd(g){const k=typeof g.wd==='string'?g.wd:'',by=String(g.by||'Family').slice(0,40);if(!/^\w{8,40}$/.test(k))return;const fk=[...S.tasks.values()].find(t=>t&&!t.kind&&(t.gfi===k||t.gfi&&t.gi===k));if(fk){if(g.tb){const{gfi,gf,gr,gi,jg,...r0}=fk;store(fk.id,r0);render()}return}const o=[...S.tasks.values()].find(o=>giftIs(o)&&(o.id==='g'+k||o.gi===k));if(o&&g.tb){if(o.done)return;const aq=!!o.gq;giftGo(o);render();if(aq){if(sheet===X.ib)paint();return}nwT(`${by} took back “${o.title}”, so it’s off your list`);return}if(!o)noteTakenBack(k,by,g.sl);if(!o||!giftOpen(o))return;giftGo(o);render();nwT(`${by} finished “${o.title}”, so it’s out of your Inbox`)}
 /* where a given task goes: no day, or a day that has passed: the Inbox. A day: the time they picked if it's free, or else the first free time that day.
    No room that day: the Inbox, with a note to schedule it. Placed by the person who gets it, so it works the same for tasks the scheduled Claude task brings in. */
 function giftSpot(t,extra){const q=t.gq,{gq,...r}={...t,gf:t.gf||t.gq.by},T=today(),inb=m=>({t:{...r,date:null,start:null,...m.n?{notes:r.notes+m.n}:{}},m:m.m,f:m.f});
@@ -2755,7 +2755,7 @@ const isJnt=t=>!!t.jg||!!fcWithN(t);
 const lkI=t=>isJnt(t)?'Users':isGuard(t)?'Calendar':'Lock';
 const joMv=t=>!!t.jg&&!staysPut(t.title,false)&&!isClass(t)&&!FX_EVENT.test(t.title);
 const giftOf=t=>({title:t.title,dur:t.dur,date:t.date||null,start:t.date?t.start:null,...(t.fixed?{fixed:true}:{}),...(t.due?{due:t.due,...(t.dueT!=null?{dueT:t.dueT}:{})}:{}),...(t.notes?{notes:t.notes}:{}),...(t.subs&&t.subs.length?{subs:t.subs.map(s=>({t:s.t,d:false,...(s.m?{m:s.m}:{})}))}:{}),...(t.loc?{loc:t.loc}:{}),...(t.joint?{joint:1}:{}),...(t.jg?{jg:t.jg}:{}),icon:t.icon,color:t.color});
-async function giveTo(slug,task,gid,jt,rep=[]){const rp=gvReply(),g={...(rep.length?{rep:rep.slice(0,20)}:{}),...(jt?{jt}:{}),by:myNm()||'Family',to:slug,task:giftOf(task),gid,...(rp?{rp}:{})};
+async function giveTo(slug,task,gid,jt,rep=[]){const rp=gvReply(),g={...(rep.length?{rep:rep.slice(0,20)}:{}),...(jt?{jt}:{}),by:myNm()||'Family',sl:myS(),to:slug,task:giftOf(task),gid,...(rp?{rp}:{})};
   if(hosted){const q=(S.tasks.get('famsend')||{}).q||[];S.tasks.set('famsend',{id:'famsend',kind:'famsend',q:[...q,g]});S.dirty.add('famsend');persist();pump();return true}
   try{return await ghPut(`inbox/${slug}/${gid}.json`,await seal(g,SY.fam),null,'Stretch Day: a task for '+slug)}catch(e){return false}}
 /* ---- a joint task moves for everyone ----
@@ -3060,9 +3060,9 @@ const JXW={dn:['checked off',''],un:['unchecked',''],del:['deleted',' for everyo
    Until they answer, r holds where to send the giver's notification, and ti what to call the task. Nothing else about their day is in there. */
 /* While it waits, the giver's own task has wf (which gave notes it waits on) and wn (their names). It leaves the giver's day when someone takes it, and is an ordinary task again if
    nobody does. Taking one back marks its note tb. The other person's copy goes away a few seconds later, in case of Undo. */
-const gvDocs=()=>[...S.tasks.values()].filter(x=>x&&x.kind==='gave'&&!x.tb).map(x=>x.nm&&nmF(x.nm)!==x.nm?{...x,nm:nmF(x.nm)}:x),gvOver=x=>['no','off','gone','done'].includes(x.s);
+const gvDocs=()=>[...S.tasks.values()].filter(x=>x&&x.kind==='gave'&&!x.tb&&x.task&&typeof x.task==='object'&&typeof x.to==='string').map(x=>x.nm&&nmF(x.nm)!==x.nm?{...x,nm:nmF(x.nm)}:x),gvOver=x=>['no','off','gone','done','lost'].includes(x.s);
 const gvWhen=x=>x.d?dname(x.d)+(x.m!=null?' at '+fm(x.m):', no set time'):'';
-const gvSay=x=>x.wd||x.fin?'You marked it done':x.s==='no'?'Said no':x.s==='off'?'Isn’t taking tasks from family':x.s==='gone'?'Took it off their planner':x.s==='done'?'Done':x.s==='yes'?(!x.d?'Accepted, but no day yet':x.d<today()?`Accepted, but not checked off. It was for ${dl(x.d)}`:`Accepted. ${gvWhen(x)}`):'No answer yet';
+const gvSay=x=>x.wd||x.fin?'You marked it done':x.s==='no'?'Said no':x.s==='lost'?'It didn’t reach them':x.s==='off'?'Isn’t taking tasks from family':x.s==='gone'?'Took it off their planner':x.s==='done'?'Done':x.s==='yes'?(!x.d?'Accepted, but no day yet':x.d<today()?`Accepted, but not checked off. It was for ${dl(x.d)}`:`Accepted. ${gvWhen(x)}`):'No answer yet';
 /* 0 to 3 need a look: turned down, no answer, no day, day passed */
 const gvRank=x=>x.s==='done'||x.fin?5:gvOver(x)?0:x.s!=='yes'?1:!x.d?2:x.d<today()?3:4,gvSort=L=>[...L].sort((a,b)=>gvRank(a)-gvRank(b)||String(a.d||a.task.date||'9').localeCompare(String(b.d||b.task.date||'9'))||a.at-b.at);
 const gvSame=(x,t)=>!!t.id&&x.src===t.id||low(x.ti)===low(t.title)&&(!x.task.date||!t.date||x.task.date===t.date),gvFor=t=>gvSort(gvDocs().filter(x=>gvSame(x,t)));
@@ -3126,9 +3126,9 @@ const gvBtns=(ids,ti)=>bt('gvback','Take it back','','Undo2',ids.join(','),ti)+(
 const wfH=t=>{const L=gvLeft(t);return`<div class="jnw"><b>${ic('Clock')} Waiting for ${esc(t.wn||'family')}</b><p class="hint" style="margin-top:6px">It leaves your day when they accept it.</p>${L.length?`<div class="wfb">${gvBtns(L.map(x=>x.id),t.title)}</div>`:''}</div>`};
 async function gvDonePush(){if(hosted||!SY.fam)return;const by=myNm()||'Family';
   for(const x of[...S.tasks.values()].filter(x=>x&&x.kind==='gave'&&x.tb)){if(Date.now()-x.tb<12000){clearTimeout(gvFT);gvFT=setTimeout(syNow,13000);continue}
-    if(await ghPut(`moves/${x.to}/${uid()}.json`,await seal({wd:x.id.slice(2),tb:1,by,ti:x.ti},SY.fam),null,'Stretch Day: a given task is done')&&(S.tasks.get(x.id)||{}).tb)store(x.id,null)}
+    if(await ghPut(`moves/${x.to}/${uid()}.json`,await seal({wd:x.id.slice(2),tb:1,by,sl:myS(),ti:x.ti},SY.fam),null,'Stretch Day: a given task is done')&&(S.tasks.get(x.id)||{}).tb)store(x.id,null)}
   for(const x of gvDocs()){const at=gvFin(x);if(!at)continue;if(Date.now()-at<12000){clearTimeout(gvFT);gvFT=setTimeout(syNow,13000);continue}
-  if(!await ghPut(`moves/${x.to}/${uid()}.json`,await seal({wd:x.id.slice(2),by,ti:x.ti},SY.fam),null,'Stretch Day: a given task is done'))continue;const y=S.tasks.get(x.id);if(y)store(x.id,{...y,wd:1,s:'done',sa:Date.now()})}}
+  if(!await ghPut(`moves/${x.to}/${uid()}.json`,await seal({wd:x.id.slice(2),by,sl:myS(),ti:x.ti},SY.fam),null,'Stretch Day: a given task is done'))continue;const y=S.tasks.get(x.id);if(y)store(x.id,{...y,wd:1,s:'done',sa:Date.now()})}}
 /* the giver's side: pick up answers, say what's new, and forget old ones */
 /* A joint task and a family event with the same name, day, time and length are one thing: the family's copy stays and carries the joint task with it.
    So does the copy made in Stretch Day when Google has the same event. Each person's own device does this, and nobody else's day changes. */
@@ -3140,17 +3140,533 @@ function dupJoin(){if(PR.n||!FC||!famOn()||E&&sheet===editH||JO)return;const T=t
       for(const x of[...S.tasks.values()])if(x&&x.kind==='gave'&&x.src===t.id)store(x.id,{...x,src:keep.id});store(t.id,null);ch=1}
     if(ch){store(keep.id,c);n++}}
   if(n)render()}
+/* ==================== The drop box ====================
+
+   WHAT IT'S FOR
+   A helper that works on someone's own list, but doesn't have the family passphrase, can use this to give a task
+   to one family member while that person's Stretch Day is closed.
+
+   THE FILES, in the family's private repository
+     drop/to/<name>.json          Each person's public key. Anyone with it can lock a task that only they can open.
+     drop/from/<name>.json        A sender's switch: on, with the public half of their signing key, or off. Always dated.
+     drop/in/<name>/<number>.json A task left for that person, locked with their key and signed by the sender.
+   The first two are locked with the family passphrase and say whose they are, so nobody outside the family,
+   the helper included, can add, swap or copy a key. Inside the family, everyone can already read what's given
+   the usual way, so the locks aren't meant to keep a task secret from each other.
+
+   THE RECORDS, on a person's own synced list
+     dropkey...   Their own key pair.
+     dropsign     A sender's signing key. The helper needs it.
+     dropdir      Who the sender can give to, with their public keys. The helper needs it.
+     dropseen     The latest switch date seen from each sender, and how many tasks were taken from them today.
+
+   WHEN A DROPPED TASK COUNTS
+   It was locked for this person and has the number in its file name, the sender's switch is on, the signature is right,
+   it's recent, and that number hasn't come before. All it can do is add a task, built from the plain parts of one.
+
+   OFF MEANS OFF
+   Turning it off writes a dated "off" instead of removing the file. Every device remembers the latest date it has seen
+   and ignores anything older, so putting an old file back does nothing. Only a tap ever writes "on".
+
+   NOTHING GETS LOST
+   A dropped task can go missing. So the next time the sender's Stretch Day opens, anything not answered is given again
+   the usual way, with the same number. If both arrive, the second one is ignored. */
+
+const DROP_LABEL = 'stretch-day drop 1'; // part of every lock and signature, so they can't be used for anything else
+const KEY_FOR_LOCKING = { name: 'ECDH', namedCurve: 'P-256' };
+const KEY_FOR_SIGNING = { name: 'ECDSA', namedCurve: 'P-256' };
+const SIGNATURE = { name: 'ECDSA', hash: 'SHA-256' };
+
+const ONE_HOUR = 36e5;
+const ONE_DAY = 864e5;
+const DROP_MAX_AGE = 80 * ONE_DAY; // shorter than the 90 days a deletion is remembered, so an old one can't come back
+const DROP_MAX_SIZE = 1e5; // characters
+const DROP_MAX_PER_DAY = 40; // from one sender
+const DROP_MAX_PER_SYNC = 60; // files looked at
+const DROP_RETRY_AFTER = 6e5; // ten minutes
+
+const dropNumberOk = (number) => /^\w{8,40}$/.test(number);
+const giveToNumberOk = (number) => /^gt\w{14}$/.test(number); // the kind made for a task with giveTo
+const textToBytes = (text) => new TextEncoder().encode(text);
+const noConnection = (e) => !!e && (!!e.st || (e.name === 'TypeError' && /fetch|network|load/i.test(e.message)));
+
+/* ---- keys ---- */
+
+const keyPartOk = (part) => /^[\w-]{43}$/.test(part || '');
+const publicKeyOk = (key) => !!key && typeof key === 'object' && keyPartOk(key.x) && keyPartOk(key.y);
+const sameKey = (a, b) => !!a && !!b && a.x === b.x && a.y === b.y;
+
+/* the browser refuses a key that isn't a real point on the curve */
+function loadKey(publicKey, type, uses, secret) {
+  const key = { kty: 'EC', crv: 'P-256', x: publicKey.x, y: publicKey.y, ...(secret ? { d: secret } : {}) };
+  return crypto.subtle.importKey('jwk', key, type, false, uses);
+}
+
+async function makeKeyPair(type, uses) {
+  const pair = await crypto.subtle.generateKey(type, true, uses);
+  const { x, y, d } = await crypto.subtle.exportKey('jwk', pair.privateKey);
+  return { publicKey: { x, y }, secret: d };
+}
+
+/* this person's own keys, oldest first. Two new devices can each make one at the same moment, so all of them are kept. */
+const myDropKeys = () =>
+  [...S.tasks.values()]
+    .filter((doc) => doc && doc.kind === 'dropkey' && publicKeyOk(doc.publicKey) && keyPartOk(doc.secret))
+    .sort((a, b) => a.at - b.at || (a.id < b.id ? -1 : 1));
+
+/* ---- the files in drop/to/ and drop/from/ ---- */
+
+/* reads one, and gives null unless it opens with the family passphrase, says it's this kind of file for this person, and holds a real key */
+async function readDropFile(folder, person) {
+  let file;
+  try {
+    file = await ghGet(`drop/${folder}/${person}.json`);
+  } catch (e) {
+    if (e && e.dm) return null; // there, but damaged
+    throw e;
+  }
+  if (!file) return null;
+  try {
+    const inside = await unseal(file.data, SY.fam);
+    if (inside.folder !== folder || inside.person !== person) return null; // copied from somewhere else
+    const at = Number.isFinite(inside.at) ? inside.at : 0;
+    if (folder === 'from' && inside.off) return { off: true, at };
+    if (!publicKeyOk(inside.publicKey)) return null;
+    await loadKey(inside.publicKey, KEY_FOR_LOCKING, []);
+    return { publicKey: { x: inside.publicKey.x, y: inside.publicKey.y }, at };
+  } catch (e) {
+    return null;
+  }
+}
+
+/* the people with a file in drop/to/ or drop/from/, and each file's fingerprint, which changes whenever the file does */
+async function listDropFolder(folder) {
+  const reply = await gh('/contents/drop/' + folder);
+  if (reply.status === 404) return [];
+  if (!reply.ok) throw ghErr(reply);
+  return (await reply.json())
+    .filter((file) => file.type === 'file')
+    .map((file) => ({ person: String(file.name).replace(/\.json$/, ''), fingerprint: file.sha }));
+}
+
+const writeDropFile = (folder, person, contents) =>
+  ghKeep(`drop/${folder}/${person}.json`, { folder, person, ...contents }, `Stretch Day: ${person} key`);
+
+/* ---- receiving ---- */
+
+/* Runs on every sync. The key is made on one sync and given out on a later one, once it's safely on this person's synced list.
+   Giving it out first could mean tasks locked with a key that was then lost. */
+async function shareMyDropKey(me) {
+  if (!SY.fam) return;
+  const keys = myDropKeys();
+  if (!keys.length) {
+    const id = 'dropkey' + uid();
+    store(id, { id, kind: 'dropkey', ...(await makeKeyPair(KEY_FOR_LOCKING, ['deriveBits'])), at: Date.now() });
+    return;
+  }
+  const { publicKey } = keys[0];
+  // Looked at whenever the file has changed, so if anyone puts another key under this person's name, it's put right on the next sync.
+  const file = (await listDropFolder('to')).find((someone) => someone.person === me);
+  if (file && file.fingerprint === SY.dropKeyFile && SY.dropKeyShared === publicKey.x) return;
+  const shared = await readDropFile('to', me);
+  const right = sameKey(shared && shared.publicKey, publicKey);
+  if (!right && !(await writeDropFile('to', me, { publicKey }))) throw { st: 409 };
+  saveSY({ dropKeyShared: publicKey.x, dropKeyFile: right && file ? file.fingerprint : '' });
+}
+
+/* opens a dropped file with one of this person's keys. Null if it wasn't locked for them, or has another number. */
+async function openDrop(file, me, number) {
+  if (!file || !publicKeyOk(file.oneTimeKey) || typeof file.iv !== 'string' || typeof file.locked !== 'string') return null;
+  if (file.locked.length >= DROP_MAX_SIZE || file.iv.length !== 16) return null; // 12 bytes, as text
+  for (const mine of myDropKeys()) {
+    try {
+      const theirs = await loadKey(file.oneTimeKey, KEY_FOR_LOCKING, []);
+      const own = await loadKey(mine.publicKey, KEY_FOR_LOCKING, ['deriveBits'], mine.secret);
+      const sharedBits = await crypto.subtle.deriveBits({ name: 'ECDH', public: theirs }, own, 256);
+      const madeFor = [DROP_LABEL, me, number, file.oneTimeKey.x, file.oneTimeKey.y, mine.publicKey.x].join('|');
+      const key = await crypto.subtle.deriveKey(
+        { name: 'HKDF', hash: 'SHA-256', salt: new Uint8Array(32), info: textToBytes(madeFor) },
+        await crypto.subtle.importKey('raw', sharedBits, 'HKDF', false, ['deriveKey']),
+        { name: 'AES-GCM', length: 256 },
+        false,
+        ['decrypt'],
+      );
+      const bytes = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: b64d(file.iv) }, key, b64d(file.locked));
+      return JSON.parse(new TextDecoder().decode(bytes));
+    } catch (e) {
+      // not this key: try the next one
+    }
+  }
+  return null;
+}
+
+/* Builds a new task from the plain parts of what was sent, each the right kind and size. Everything else is left out.
+   Without this, a dropped task could carry something that makes this app act, such as a name to give it on to. */
+function plainTask(sent) {
+  const text = (value, max) => (typeof value === 'string' && value ? value.slice(0, max) : undefined);
+  const number = (value, min, max) => (Number.isFinite(value) && value >= min && value <= max ? Math.round(value) : undefined);
+  const day = (value) => (typeof value === 'string' && okD(value) ? value : undefined);
+  const date = day(sent.date) ?? null;
+  const due = day(sent.due);
+  const step = (sub) => ({ t: sub.t.slice(0, 300), d: false, ...(number(sub.m, 1, 1440) ? { m: number(sub.m, 1, 1440) } : {}) });
+  const steps = Array.isArray(sent.subs) ? sent.subs.filter((sub) => sub && typeof sub.t === 'string') : undefined;
+  const task = {
+    title: text(sent.title, 600),
+    dur: number(sent.dur, 1, 1440) || 30,
+    date,
+    start: date ? (number(sent.start, 0, 1439) ?? null) : null,
+    fixed: sent.fixed === true || undefined,
+    due,
+    dueT: due ? number(sent.dueT, 0, 1440) : undefined,
+    notes: text(sent.notes, 4000),
+    loc: text(sent.loc, 600),
+    icon: /^[A-Za-z0-9]{1,40}$/.test(text(sent.icon, 41) || '') ? sent.icon : undefined,
+    color: number(sent.color, 0, 8),
+    subs: steps && steps.slice(0, 100).map(step),
+  };
+  for (const part in task) if (task[part] === undefined) delete task[part];
+  return task;
+}
+
+/* what this person remembers about a sender: { at: latest switch date, day, counts: tasks taken that day, by each of this person's devices } */
+function seenFrom(sender) {
+  const seen = ((S.tasks.get('dropseen') || {}).senders || {})[sender];
+  return seen && typeof seen === 'object' ? seen : { at: 0 };
+}
+function rememberFrom(sender, changes) {
+  const before = seenFrom(sender);
+  const after = { ...before, ...changes };
+  if (JSON.stringify(before) === JSON.stringify(after)) return;
+  const senders = { ...(S.tasks.get('dropseen') || {}).senders, [sender]: after };
+  store('dropseen', { id: 'dropseen', kind: 'dropseen', senders });
+}
+/* two devices of the same person: for each sender, the latest date counts, and so does every device's own count for the latest day */
+function mergeDropSeen(newer, older) {
+  const senders = { ...newer.senders };
+  for (const [sender, theirs] of Object.entries(older.senders || {})) {
+    if (!theirs || typeof theirs !== 'object') continue;
+    const ours = senders[sender] || {};
+    const merged = { ...ours, at: Math.max(ours.at || 0, theirs.at || 0) };
+    if ((theirs.day || '') > (ours.day || '')) {
+      merged.day = theirs.day;
+      merged.counts = theirs.counts;
+    } else if (theirs.day && theirs.day === ours.day) {
+      merged.counts = { ...ours.counts };
+      for (const [device, count] of Object.entries(theirs.counts || {})) merged.counts[device] = Math.max(merged.counts[device] || 0, count || 0);
+    }
+    senders[sender] = merged;
+  }
+  return JSON.stringify(senders) === JSON.stringify(newer.senders) ? newer : { ...newer, senders };
+}
+const takenToday = (seen) => (seen.day === today() ? Object.values(seen.counts || {}).reduce((sum, count) => sum + (count || 0), 0) : 0);
+function countOneTaken(sender) {
+  if (!SY.dropDevice) saveSY({ dropDevice: uid() });
+  const seen = seenFrom(sender);
+  const counts = seen.day === today() ? { ...seen.counts } : {};
+  counts[SY.dropDevice] = (counts[SY.dropDevice] || 0) + 1;
+  rememberFrom(sender, { day: today(), counts });
+}
+
+/* a sender's switch. Null if it can't be trusted right now: missing, unreadable, or older than one already seen. */
+async function readSwitch(sender) {
+  const file = await readDropFile('from', sender);
+  if (!file || file.at < seenFrom(sender).at) return null;
+  rememberFrom(sender, { at: file.at });
+  return file;
+}
+
+/* Looks at each family member's switch when its file has changed, so an "off" is known even before that person has ever sent anything.
+   Files for anyone else are left alone, since opening one takes work. */
+async function readNewSwitches() {
+  const switches = {};
+  const family = famNames().map((person) => person.slug);
+  const changed = (await listDropFolder('from')).filter(
+    ({ person, fingerprint }) => family.includes(person) && (SY.dropSwitchFiles || {})[person] !== fingerprint,
+  );
+  for (const { person, fingerprint } of changed.slice(0, 20)) {
+    switches[person] = await readSwitch(person);
+    saveSY({ dropSwitchFiles: { ...SY.dropSwitchFiles, [person]: fingerprint } });
+  }
+  return switches;
+}
+
+/* A note that a number has been taken back, or replaced by something newer, before it was ever picked up.
+   It only counts against the person who wrote it, so nobody can block someone else's task. */
+function noteTakenBack(number, name, sender) {
+  if (!giveToNumberOk(number) || S.tasks.has('g' + number) || S.tasks.has('wd' + number)) return;
+  const from = typeof sender === 'string' && sender ? { sl: sender.slice(0, 40) } : {};
+  store('wd' + number, { id: 'wd' + number, kind: 'gwd', by: String(name || '').slice(0, 40), ...from, at: Date.now() });
+}
+function wasTakenBack(number, name, sender) {
+  const note = S.tasks.get('wd' + number);
+  if (!note || !note.by) return false;
+  return note.sl ? note.sl === sender : low(nmF(note.by)) === low(nmF(name));
+}
+
+/* Decides about one dropped file: 'take', 'refuse' (certain to be no good) or 'wait' (can't be checked right now). */
+async function checkDrop(opened, me, number, switches) {
+  let message = null;
+  try {
+    message = JSON.parse(opened.message);
+  } catch (e) {
+    return { answer: 'refuse' };
+  }
+  const now = Date.now();
+  const { from: sender, at, task } = message || {};
+  const wellFormed =
+    !!message &&
+    message.v === 1 &&
+    message.to === me && // so a message can't be passed on to someone else
+    message.number === number &&
+    typeof opened.signature === 'string' &&
+    typeof sender === 'string' &&
+    sender !== me &&
+    sySlug(sender) === sender &&
+    Number.isFinite(at) &&
+    !!task &&
+    typeof task === 'object';
+  if (!wellFormed || at <= now - DROP_MAX_AGE) return { answer: 'refuse' };
+
+  const person = famNames().find((someone) => someone.slug === sender);
+  if (!(sender in switches)) switches[sender] = await readSwitch(sender);
+  const theirSwitch = switches[sender];
+  if (!person || !theirSwitch || at > now + ONE_DAY) return { answer: 'wait' };
+  if (theirSwitch.off) return { answer: 'refuse' };
+
+  let signed = false;
+  try {
+    const key = await loadKey(theirSwitch.publicKey, KEY_FOR_SIGNING, ['verify']);
+    signed = await crypto.subtle.verify(SIGNATURE, key, b64d(opened.signature), textToBytes(DROP_LABEL + '\n' + opened.message));
+  } catch (e) {
+    return { answer: 'refuse' };
+  }
+  if (!signed || wasTakenBack(number, person.name, sender)) return { answer: 'refuse' };
+
+  if (takenToday(seenFrom(sender)) >= DROP_MAX_PER_DAY) return { answer: 'wait' };
+  return { answer: 'take', person, sender, task };
+}
+
+/* Runs on every sync: picks up what was left for this person. A file is removed once it's taken or refused.
+   Refusing can't lose a real task, because the sender's app gives it again. */
+const dropsToRetry = new Map(); // file name: when it was last looked at
+async function collectDrops(me) {
+  if (!SY.fam) return;
+  const switches = await readNewSwitches();
+  const now = Date.now();
+  const files = (await ghList('drop/in/' + me)).filter((name) => now - (dropsToRetry.get(name) || 0) > DROP_RETRY_AFTER);
+  let taken = 0;
+  for (const name of files.slice(0, DROP_MAX_PER_SYNC)) {
+    const path = `drop/in/${me}/${name}`;
+    const number = name.replace(/\.json$/, '');
+    let file;
+    try {
+      file = await ghGet(path);
+    } catch (e) {
+      if (!e || !e.dm) throw e;
+      file = { sha: e.sha }; // damaged: removed below
+    }
+    if (!file) continue;
+    const opened = dropNumberOk(number) ? await openDrop(file.data, me, number) : null;
+    try {
+      const { answer, person, sender, task } = opened ? await checkDrop(opened, me, number, switches) : { answer: 'refuse' };
+      if (answer === 'wait') {
+        dropsToRetry.set(name, now);
+        continue;
+      }
+      if (answer === 'take') {
+        const gift = { by: person.name, sl: sender, to: me, gid: number, task: plainTask(task), ...(ansR(person.rp) ? { rp: person.rp } : {}) };
+        // takeGift says false for a number that has come before, and it respects "No" and "Ask me first"
+        if (takeGift(gift, name)) {
+          taken++;
+          countOneTaken(sender);
+        }
+      }
+    } catch (e) {
+      if (noConnection(e)) throw e; // try the whole thing again on the next sync
+    }
+    await ghDel(path, file.sha);
+  }
+  if (taken) giftPlace();
+}
+
+/* ---- sending ----
+   SY.dropSwitch is the latest switch this device has seen: { at, publicKey, or null for off }.
+   SY.dropOn is whether it's working now. Both stay on this device, where the helper can't reach them. */
+
+const dropIsOn = () => !!SY.dropOn;
+
+async function writeSwitch(me, publicKey, dateInFile) {
+  const at = Math.max(Date.now(), (dateInFile || 0) + 1, ((SY.dropSwitch || {}).at || 0) + 1); // always newer than any before it
+  if (!(await writeDropFile('from', me, { at, ...(publicKey ? { publicKey } : { off: true }) }))) return false;
+  saveSY({ dropSwitch: { at, publicKey: publicKey || null }, dropOn: !!publicKey });
+  return true;
+}
+
+function removeSendingRecords() {
+  for (const id of ['dropsign', 'dropdir']) if (S.tasks.has(id)) store(id, null);
+}
+
+/* Runs on every sync, for someone who has used this. Keeps the list the helper needs up to date, or stops if anything isn't as they left it. */
+async function updateSending(me) {
+  const signing = S.tasks.get('dropsign');
+  const directory = S.tasks.get('dropdir');
+  const known = SY.dropSwitch;
+  if (!SY.fam || (!known && !signing && !directory)) return;
+
+  const stop = () => {
+    if (SY.dropOn) saveSY({ dropOn: false });
+    if (directory) store('dropdir', null); // the helper can't send without it
+  };
+
+  const file = await readDropFile('from', me);
+  if (!file || (known && file.at < known.at)) {
+    // Missing, unreadable, or an old one put back. An "off" is written again over an old "on". Nothing ever writes "on" here.
+    stop();
+    const oldOnOverOff = file && !file.off && known && !known.publicKey;
+    if (oldOnOverOff && (await writeSwitch(me, null, file.at))) removeSendingRecords();
+    return;
+  }
+
+  saveSY({ dropSwitch: { at: file.at, publicKey: file.publicKey || null } });
+  if (file.off) {
+    stop();
+    removeSendingRecords();
+    return;
+  }
+
+  if (!signing || !sameKey(signing.publicKey, file.publicKey)) {
+    // The key on the list isn't the one that was turned on. Just after a tap on another device, it may not be here yet, so give it an hour.
+    stop();
+    if (Date.now() - file.at > ONE_HOUR && (await writeSwitch(me, null, file.at))) removeSendingRecords();
+    return;
+  }
+
+  if (!SY.dropOn) saveSY({ dropOn: true });
+  await updateDirectory(directory);
+}
+
+/* who can be given a task this way: their names, whether they take tasks, and their public key. Keys are looked up again every hour. */
+async function updateDirectory(directory) {
+  const before = (directory || {}).people || {};
+  const lookUpKeys = Date.now() - (SY.dropKeysRead || 0) > ONE_HOUR || FAMN.some((person) => !before[person.slug]);
+  const people = {};
+  for (const person of FAMN) {
+    const publicKey = lookUpKeys ? ((await readDropFile('to', person.slug)) || {}).publicKey : (before[person.slug] || {}).publicKey;
+    people[person.slug] = {
+      name: person.name,
+      ...(person.aka ? { otherNames: person.aka } : {}),
+      gifts: person.gifts || 'yes',
+      ...(publicKeyOk(publicKey) ? { publicKey: { x: publicKey.x, y: publicKey.y } } : {}),
+    };
+  }
+  if (lookUpKeys) saveSY({ dropKeysRead: Date.now() });
+  if (!directory || JSON.stringify(before) !== JSON.stringify(people)) store('dropdir', { id: 'dropdir', kind: 'dropdir', people });
+}
+
+/* Runs on every sync: anything the helper dropped that hasn't been answered is given again the usual way, once.
+   That covers one that got lost, and sends the notification, which the helper can't do. `again` marks the ones still to do. */
+async function giveDropsAgain() {
+  const family = famNames();
+  if (!family.length) return;
+  let sent = 0;
+  for (const gave of gvDocs()) {
+    if (!gave.again) continue;
+    try {
+      let status = gave.s;
+      const number = gave.id.slice(2);
+      const task = gvOwn(gave);
+      // the task on this person's own list has to agree that it's waiting for this, so a made-up record does nothing
+      const stillWaiting = !status && !gave.fin && !gave.wd && !!task && String(task.wf || '').split(',').includes(number);
+      if (stillWaiting && giveToNumberOk(number)) {
+        const person = family.find((someone) => someone.slug === gave.to);
+        const plain = plainTask(gave.task);
+        if (!person) {
+          status = 'lost';
+          nwSay(`“${task.title}” didn’t reach ${gave.nm}, so it’s still on your list`, '', 'gave');
+        } else if (plain.title) {
+          if (sent >= 20) return;
+          const inbox = 'inbox/' + person.slug;
+          const arrived = (await giveTo(person.slug, plain, number, null, [])) || (await ghList(inbox)).includes(number + '.json');
+          if (!arrived) continue; // try again on the next sync
+          sent++;
+          await joTell(person.slug, `${myNm() || 'Family'} gave you a task`, gvTellT(plain), number, 'new~');
+        }
+      }
+      finishGivingAgain(gave.id, status === 'lost' ? { s: 'lost', sa: Date.now() } : {});
+    } catch (e) {
+      if (noConnection(e)) throw e; // keeps its mark, so it's tried again
+      finishGivingAgain(gave.id, {}); // a damaged record: don't let it hold up the others
+    }
+  }
+}
+function finishGivingAgain(id, changes) {
+  const gave = S.tasks.get(id);
+  if (!gave) return;
+  const { again, ...rest } = gave;
+  store(id, { ...rest, ...changes });
+}
+
+/* ---- the switch, in Family sharing. Only someone whose list has used giveTo sees it. ---- */
+
+const dropSwitchShows = () =>
+  !hosted &&
+  !!SY.fam &&
+  (!!SY.dropSwitch || [...S.tasks.values()].some((doc) => doc && (doc.giveTo || doc.kind === 'dropsign' || /^gvgt/.test(doc.id))));
+
+const dropSwitchHtml = () =>
+  !dropSwitchShows()
+    ? ''
+    : `<div class="f"><span class="lb">Give tasks while Stretch Day is closed</span>${seg('dropsw', [['on', 'On'], ['off', 'Off']], dropIsOn() ? 'on' : 'off')}<p class="hint">For tasks your assistant adds with someone’s name on them.</p></div>`;
+
+let dropSwitchBusy = false;
+async function tapDropSwitch(choice) {
+  if (dropSwitchBusy || (choice === 'on' && dropIsOn())) return; // "off" always goes through, even if it already looks off
+  dropSwitchBusy = true;
+  const me = myS();
+  try {
+    const file = await readDropFile('from', me);
+    const dateInFile = file && file.at;
+    if (choice === 'on') {
+      const pair = await makeKeyPair(KEY_FOR_SIGNING, ['sign', 'verify']); // a new key each time, so an old one never works again
+      if (!(await writeSwitch(me, pair.publicKey, dateInFile))) throw 0;
+      store('dropsign', { id: 'dropsign', kind: 'dropsign', ...pair, at: Date.now() });
+      saveSY({ dropKeysRead: 0 });
+    } else {
+      if (!(await writeSwitch(me, null, dateInFile))) throw 0;
+      removeSendingRecords();
+      toast('Off. Each person’s app follows the next time it syncs.');
+    }
+    syNow();
+  } catch (e) {
+    toast('That didn’t save. Check your connection and try again.');
+  }
+  dropSwitchBusy = false;
+  if (sheet === famsH) paint();
+}
+
+/* The name someone syncs as decides which files are theirs, so it only changes when they change it on that device.
+   If a synced copy says otherwise, this device's name stays and is put back. */
+function keepMySyncName(merged) {
+  const settings = merged.docs.settings;
+  const mine = S.set.syName;
+  if (!settings || !sySlug(mine) || sySlug(settings.syName) === sySlug(mine)) return merged;
+  const now = Math.max(Date.now(), (settings.mt || 0) + 1);
+  merged.docs.settings = { ...settings, syName: mine, mt: now, ft: { ...settings.ft, syName: now } };
+  return merged;
+}
+/* ==================== end of the drop box ==================== */
+
 /* giveTo: a task on this person's own list that names a family member. After a sync it's given the way Give does it, without asking. The name comes off once it's given.
    gtg is the gift's own number, the same on every device, so two devices can't give it twice. When it can't be given, the task stays and says why. */
 const gtOff=t=>{const{giveTo,gtg,...o}=t;return o},GTF=new Set;let gtB=false;
 const gtWho=s=>{const n=low(String(s||'').replace(/\s+/g,' ').trim()),L=famNames(),a=L.filter(p=>low(p.name)===n||p.slug===sySlug(n)),b=a.length?a:L.filter(p=>String(p.aka||'').split(',').some(x=>low(x.trim())===n));return n&&b.length===1?b[0]:null};
 const gtNo=t=>{if(!famOn())return'Family sharing is off on this device';const p=gtWho(t.giveTo);return!p?'No one in your family has that name':p.gifts==='no'?p.name+' isn’t taking tasks from family':t.repeat||t.sid?'Repeating tasks have to be given by hand':t.jg||t.fc?'It’s already shared with someone':t.wf?'It’s already waiting for '+(t.wn||'someone'):t.date&&t.date<today()?'Its day has passed':GTF.has(t.id)?'It didn’t send. It will try again':''};
-const gtOn=t=>!!t&&!t.kind&&!t.done&&!t.demo&&!hosted&&typeof t.giveTo==='string'&&!!t.giveTo.trim(),gtTx=t=>{const w=gtOn(t)&&gtNo(t);return w?`Couldn’t give this to ${t.giveTo.trim().slice(0,40)}. ${w}.`:''},gtH=t=>(w=>w?`<small class="wfm gtn">${esc(w)}</small>`:'')(gtTx(t));
+const gtOn=t=>!!t&&!t.kind&&!t.gq&&!t.done&&!t.demo&&!hosted&&typeof t.giveTo==='string'&&!!t.giveTo.trim(),gtTx=t=>{const w=gtOn(t)&&gtNo(t);return w?`Couldn’t give this to ${t.giveTo.trim().slice(0,40)}. ${w}.`:''},gtH=t=>(w=>w?`<small class="wfm gtn">${esc(w)}</small>`:'')(gtTx(t));
 const gtHash=s=>{let a=2166136261,b=5381;for(let i=0;i<s.length;i++){a=Math.imul(a^s.charCodeAt(i),16777619)>>>0;b=(Math.imul(b,33)^s.charCodeAt(i))>>>0}return'gt'+a.toString(36).padStart(7,'0')+b.toString(36).padStart(7,'0')};
 async function gtRun(){if(gtB||hosted||PR.n||!famOn()||!famNames().length)return;gtB=true;const ok=[];
   try{for(const t0 of[...S.tasks.values()].filter(gtOn)){if(E&&sheet&&E.t&&E.t.id===t0.id)continue;const p=gtWho(t0.giveTo);GTF.delete(t0.id);if(!p||gtNo(t0))continue;
     const t=t0.gtg?t0:{...t0,gtg:gtHash(t0.id+'|'+p.slug+'|'+(t0.mt||t0.at||0))},g=t.gtg;if(t!==t0)store(t.id,t);
-    const old=gvDocs().filter(o=>o.to===p.slug&&o.id!=='gv'+g&&o.s!=='done'&&!o.fin&&gvRank(o)===0&&gvSame(o,t)),sent=await giveTo(p.slug,t,g,null,old.map(o=>o.id.slice(2)));
+    const old=gvDocs().filter(o=>o.to===p.slug&&o.id!=='gv'+g&&o.s!=='done'&&!o.fin&&(gvRank(o)===0&&gvSame(o,t)||!!o.dropped&&o.src===t.id)),sent=await giveTo(p.slug,t,g,null,old.map(o=>o.id.slice(2)));
     if(!sent){let th=false;try{th=(await ghList('inbox/'+p.slug)).includes(g+'.json')}catch(e){}if(!th){GTF.add(t.id);continue}}
     else joTell(p.slug,`${myNm()||'Family'} gave you a task`,gvTellT(t),g,'new~');
     for(const o of old)store(o.id,null);if(!S.tasks.has('gv'+g))store('gv'+g,{id:'gv'+g,kind:'gave',to:p.slug,nm:p.name,ti:t.title,task:giftOf(t),src:t.id,s:'',d:null,m:null,at:Date.now()});
@@ -3200,7 +3716,7 @@ async function rcMeGo(){const k=((dlg().querySelector('#rc-m')||{}).value||'').t
 function rcSetupH(){return{x:'sync',h:'Family recovery',b:`<p>One person, usually a parent, picks a family recovery passphrase and keeps it safe. Then each person can choose to let that passphrase reset theirs if they forget it.</p><p class="hint">Whoever knows the family recovery passphrase could read the synced tasks of everyone who turns this on, so pick someone the family trusts.</p>${pw('rc-a','Family recovery passphrase','Different from all your other passphrases. Only you should know it.','')}`,f:bt('sync','Back')+bt('rcmake','Set it up','pr')}}
 function rcForgotH(){return{x:'sync',h:'Forgot your passphrase',b:`<p>Use your recovery code. Or, if you turned on family recovery, ask the family administrator to type the family recovery passphrase here.</p><div class="f"><label for="rc-in">Recovery code or family recovery passphrase</label><input id="rc-in" type="password" autocomplete="off" autocapitalize="off" spellcheck="false"></div>${pw('rc-new','New passphrase','Your other devices will need this new one.','')}`,f:bt('sync','Back')+bt('rcgo','Reset my passphrase','pr')}}
 const pw=(id,l,h,v)=>`<div class="f"><label for="${id}">${l}</label><input id="${id}" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" value="${esc(v||'')}"><p class="hint">${h?h+' ':''}At least four words. <button class="lk" data-a="sygen" data-v="${id}">Suggest one</button> <button class="lk" data-a="sycopy" data-v="${id}">Copy</button></p></div>`;
-const famsH=()=>({x:'settings',h:'Family sharing',b:`${SY.fam?'':'<p>Sync is on. To share with family, everyone uses the same family passphrase.</p>'}${SY.fam&&!hosted?`<p>Your family sees you as <b>${esc(myNm())}</b>. <button class="lk" data-a="nkgo">Change my name</button></p>`:''}${SY.fam?shareSeg()+giftSeg()+jonH()+(hosted||!SY.fam||!FAMN.length?'':`<p>${bt('ordo','Order of family members','','Users')}</p>`):`${pw('sy-f','Family passphrase','Add it to share with family or see their days.','')}${bt('syfam','Save family passphrase')}`}`,f:bt('settings','Back')});
+const famsH=()=>({x:'settings',h:'Family sharing',b:`${SY.fam?'':'<p>Sync is on. To share with family, everyone uses the same family passphrase.</p>'}${SY.fam&&!hosted?`<p>Your family sees you as <b>${esc(myNm())}</b>. <button class="lk" data-a="nkgo">Change my name</button></p>`:''}${SY.fam?shareSeg()+giftSeg()+jonH()+dropSwitchHtml()+(hosted||!SY.fam||!FAMN.length?'':`<p>${bt('ordo','Order of family members','','Users')}</p>`):`${pw('sy-f','Family passphrase','Add it to share with family or see their days.','')}${bt('syfam','Save family passphrase')}`}`,f:bt('settings','Back')});
 function syncH(){const sec=hosted?(S.tasks.get('syncsec')||{}):SY,nm=`<div class="f"><label for="sy-n">Your name</label><input id="sy-n" autocomplete="off" value="${esc(S.set.syName||'')}" placeholder="Like Sam"><p class="hint">Use the same name on all your devices. Each person in the family needs a different one.</p></div>`;
   if(hosted){const f=S.tasks.get('fam')||{};return{x:'settings',h:'Sync and family sharing',b:`<p>This Claude version can’t reach GitHub itself. When you ask Claude to “sync Stretch Day”, Claude copies your tasks to and from your family’s repository.</p>${f.at?`<p class="hint">Last synced ${ago(f.at)}.</p>`:''}
     ${nm}${pw('sy-p','Your passphrase','The one your other devices use. Claude uses it when it syncs.',sec.pass)}${pw('sy-f','Family passphrase (optional)','Leave it empty to keep everyone else’s files away from Claude. Only your own tasks sync then.',sec.fam)}${sec.fam?shareSeg()+giftSeg():''}`,f:bt('settings','Back')+bt('sysave','Save','pr')}}
@@ -3464,7 +3980,7 @@ let OLDN=null;
 async function syOldName(w){const[repo,old]=String(w||'').split('|'),me=sySlug(S.set.syName);if(repo!==SY.repo||!old||old===me||SY.err)return;try{const r=await ghGet('people/'+old+'.json');if(!r)return;const d=await unseal(r.data,SY.pass);OLDN={old,sha:r.sha,name:((d.docs||{}).settings||{}).syName||titleCase(old)};open(syOldH)}catch(e){}}
 const syOldH=()=>({x:'sync',h:'You changed your name',b:`<p>This device used to sync as <b>${esc(OLDN.name)}</b>. Your family still sees that name, and any day you shared under it.</p><p class="hint">Your tasks are already saved under <b>${esc(S.set.syName)}</b>. If another device still uses the old name, change it there too.</p>`,f:bt('sync','Leave it')+bt('syold','Remove the old name','pr')});
 async function syOldGone(){if(!OLDN)return;const{old}=OLDN;toast('Removing the old name…');try{const r=await ghGet('people/'+old+'.json');if(r){const d=await unseal(r.data,SY.pass),L=syLocal();if(Object.values(d.docs||{}).some(x=>x.id!=='settings'&&!L.docs[x.id]&&!(L.z[x.id]>=(x.mt||0)))){const m=syMerge(L,{docs:Object.fromEntries(Object.entries(d.docs).filter(([k])=>k!=='settings')),z:d.z||{}});syApply(m);await syRun();if(SY.err)throw 0}}
-    for(const p of['shared/','prefs/','answers/','people/']){const q=await ghGet(p+old+'.json');if(q)await ghDel(p+old+'.json',q.sha)}OLDN=null;await syRun();open(syncH);toast('The old name is gone')}catch(e){toast('That didn’t finish. Check your connection and try again.')}}
+    for(const p of['shared/','prefs/','answers/','drop/to/','drop/from/','people/']){const q=await ghGet(p+old+'.json');if(q)await ghDel(p+old+'.json',q.sha)}OLDN=null;await syRun();open(syncH);toast('The old name is gone')}catch(e){toast('That didn’t finish. Check your connection and try again.')}}
 /* does this family passphrase open what the family already has? true, false, or null if there's nothing to try it on */
 async function famTry(pass,me){const L=[];for(const d of['prefs','shared'])for(const f of await ghList(d))L.push(d+'/'+f);L.sort((a,b)=>a.endsWith('/'+me+'.json')-b.endsWith('/'+me+'.json'));L.splice(6);L.push('cal/family.json','cal/done.json');let n=0;for(const p of L){let g=null;try{g=await ghGet(p)}catch(e){if(e&&e.st)throw e;continue}if(!g)continue;n++;try{await unseal(g.data,pass);return true}catch(e){}}return n?false:null}
 const FAMNO='That isn’t the family passphrase the rest of your family uses. Check it with them, including spaces and capital letters.';
@@ -3520,7 +4036,7 @@ Object.assign(X,{sywho:v=>syWhoGo((SYN&&SYN.L.find(p=>p.slug===v)||{}).name),syw
       const pf=await ghGet('people/'+me+'.json');if(pf){const data=await unseal(pf.data,old);if(!await ghPut('people/'+me+'.json',await seal(data,np),pf.sha,'Stretch Day: '+me))throw 0}
       let ok=false,adm=!!r.data.admin;try{const a=adm&&await ghGet('recover/admin.json');if(byCode&&a&&SY.admW!==await rcWords(a.data.pub))adm=false;ok=await rcWrite(me,np,{code:byCode?k:false,admin:adm})}catch(e){}
       saveSY({pass:np,err:'',at:0});RC={};open(syncH);await syRun();paint();toast(!ok?'Your passphrase is reset, but recovery wasn’t updated. Make a new recovery code now, because the old one won’t work.':'Your passphrase is reset. Use the new one on your other devices.'+(r.data.admin&&!adm?' Family recovery is off, so turn it on again if you want it.':''),!ok?[['OK',()=>{}]]:undefined)}catch(e){toast('That didn’t work. Check your connection and try again.')}},
-  sygift:v=>{saveSet({gifts:v});syPaint();syNow();if(v==='yes')setTimeout(giftPlace,300)},
+  dropsw:tapDropSwitch,sygift:v=>{saveSet({gifts:v});syPaint();syNow();if(v==='yes')setTimeout(giftPlace,300)},
   gyes:()=>{const t=E&&S.tasks.get(E.t.id);if(!t||!t.gq)return;const x=giftSpot(t,[]);store(x.t.id,x.t);close();render();toast(x.m.replace(/^.*? gave you /,'Added '),[['See it',()=>x.d?X.go(x.d):X.inbox()]])},
   gno:()=>{const t=E&&E.t;if(!t)return;const b=new Batch;b.del(t.id);close();commit(b,`Said no to “${t.title}”`)},syfam:async()=>{const f=(dlg().querySelector('#sy-f')||{}).value||'';if(!pwOk(f)){toast(PWM);return}if(f===SY.pass){toast('Use a different family passphrase from your own');return}toast('Checking…');try{if(await famTry(f,sySlug(S.set.syName))===false){toast(FAMNO);return}}catch(e){toast('Couldn’t reach GitHub. Check your connection and try again.');return}saveSY({fam:f,shH:undefined,gfH:undefined});paint();syRun()},
   sysave:()=>{const v=id=>(dlg().querySelector(id)||{}).value?.trim()||'',o=S.tasks.get('syncsec')||{},n=v('#sy-n')||S.set.syName||'',p=v('#sy-p')||o.pass||'',f=v('#sy-f')||o.fam||'';if(!n||!p){toast('Fill in your name and your passphrase');return}const tp=v('#sy-p'),tf=v('#sy-f');if(tp&&!pwOk(tp)||tf&&!pwOk(tf)){toast(PWM);return}if(f&&f===p){toast('Use a different family passphrase from your own');return}
